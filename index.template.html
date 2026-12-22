@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>아침 1분 시장 대시보드</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #15171a; --sub: #6b7280; --line: #e5e7eb;
+    --up: #d92d3a; --down: #2563eb; --flat: #6b7280; --accent: #111827; --chip: #eceef2;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 1px 1px rgba(0,0,0,.03);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115; --card: #181b21; --text: #eef0f3; --sub: #9aa3ae; --line: #2a2f37;
+      --up: #ff5b66; --down: #5b9bff; --flat: #9aa3ae; --accent: #eef0f3; --chip: #232832;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115; --card: #181b21; --text: #eef0f3; --sub: #9aa3ae; --line: #2a2f37;
+    --up: #ff5b66; --down: #5b9bff; --flat: #9aa3ae; --accent: #eef0f3; --chip: #232832;
+    --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.45; -webkit-text-size-adjust: 100%;
+    padding: 0 12px calc(24px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header { padding: 16px 2px 8px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.02em; }
+  .date { color: var(--sub); font-size: 13px; margin-top: 2px; }
+  .actions { display: flex; gap: 6px; flex-shrink: 0; }
+  button {
+    font: inherit; font-size: 13px; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+    min-height: 34px;
+  }
+  button:focus-visible { outline: 2px solid var(--down); outline-offset: 2px; }
+  button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .summary {
+    margin: 12px 0 4px; padding: 12px 14px; background: var(--card); border-radius: 14px;
+    box-shadow: var(--shadow); border: 1px solid var(--line); font-size: 15px;
+  }
+  .summary b { font-weight: 700; }
+  .summary .label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 2px; }
+  .summary .sub { display: block; font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+  .tabs {
+    display: flex; gap: 6px; overflow-x: auto; padding: 10px 2px; scrollbar-width: none;
+    position: sticky; top: 0; background: var(--bg); z-index: 5;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { background: var(--chip); border-color: transparent; white-space: nowrap; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+  .editbar {
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; font-size: 13px;
+    background: var(--chip); color: var(--sub);
+  }
+  body.editing .editbar { display: flex; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 560px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 860px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 1080px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow); padding: 12px 14px 10px; position: relative;
+    display: grid; grid-template-columns: 1fr auto; grid-template-areas:
+      "name ctl" "val spark" "chg spark" "meta meta";
+    column-gap: 10px; align-items: end; user-select: none; -webkit-user-select: none;
+  }
+  .card .name { grid-area: name; font-size: 14px; font-weight: 600; align-self: start; }
+  .card .name small { color: var(--sub); font-weight: 400; font-size: 11px; margin-left: 4px; }
+  .card .val { grid-area: val; font-size: 22px; font-weight: 700; letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .card .val .unit { font-size: 12px; color: var(--sub); font-weight: 500; margin-left: 2px; }
+  .card .chg { grid-area: chg; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card .spark { grid-area: spark; width: 112px; height: 48px; align-self: center; }
+  .card .spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .card .meta { grid-area: meta; display: flex; justify-content: space-between; gap: 8px;
+    color: var(--sub); font-size: 11px; margin-top: 6px; }
+  .card .ctl { grid-area: ctl; display: none; gap: 4px; align-self: start; }
+  body.editing .card .ctl { display: flex; }
+  .card .ctl button { min-height: 30px; min-width: 30px; padding: 2px 8px; font-size: 12px; }
+  .card .handle { cursor: grab; touch-action: none; font-size: 16px; line-height: 1; }
+  body.editing .card { outline: 1px dashed var(--line); }
+  .card.is-hidden { display: none; }
+  body.editing .card.is-hidden { display: grid; opacity: .4; }
+  .card.dragging { opacity: .85; transform: scale(1.02); box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    z-index: 10; outline: 2px solid var(--down) !important; }
+  .card.err .val { font-size: 15px; color: var(--sub); font-weight: 500; }
+  .card.filtered { display: none !important; }
+  footer { color: var(--sub); font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.6; }
+  .empty { color: var(--sub); text-align: center; padding: 30px 0; display: none; }
+  @media (max-width: 380px) {
+    .card .spark { width: 96px; }
+    .card .val { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <div>
+        <h1>아침 1분 시장</h1>
+        <div class="date" id="date"></div>
+      </div>
+      <div class="actions">
+        <button type="button" id="themeBtn" aria-label="화면 테마 바꾸기">테마</button>
+        <button type="button" id="editBtn" aria-pressed="false">편집</button>
+      </div>
+    </div>
+    <div class="summary" id="summary" aria-live="polite"></div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="그룹 필터"></nav>
+
+  <div class="editbar" role="region" aria-label="편집 모드">
+    <span>⠿ 를 끌어 순서 변경 · 👁 숨기기/보이기</span>
+    <button type="button" id="resetBtn">초기화</button>
+  </div>
+
+  <main class="grid" id="grid"></main>
+  <div class="empty" id="empty">이 그룹에 보이는 카드가 없습니다. 편집에서 숨긴 카드를 다시 켤 수 있어요.</div>
+
+  <footer id="footer"></footer>
+</div>
+
+<script id="markets-data" type="application/json">__MARKETS_JSON__</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("markets-data").textContent);
+  var MARKETS = DATA.markets || [];
+  var BY_ID = {};
+  MARKETS.forEach(function (m) { BY_ID[m.id] = m; });
+  var DEFAULT_ORDER = MARKETS.map(function (m) { return m.id; });
+
+  /* ---------- 저장소 (실패해도 메모리로 동작) ---------- */
+  var mem = {};
+  var store = {
+    get: function (k, def) {
+      try {
+        var v = window.localStorage.getItem("bwsi." + k);
+        return v == null ? def : JSON.parse(v);
+      } catch (e) { return k in mem ? mem[k] : def; }
+    },
+    set: function (k, v) {
+      mem[k] = v;
+      try { window.localStorage.setItem("bwsi." + k, JSON.stringify(v)); } catch (e) { /* 무시 */ }
+    },
+    del: function (k) {
+      delete mem[k];
+      try { window.localStorage.removeItem("bwsi." + k); } catch (e) { /* 무시 */ }
+    }
+  };
+
+  /* ---------- 포맷 ---------- */
+  function num(v, d) {
+    return Number(v).toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function decimals(m) {
+    if (m.group === "rate") return 2;
+    if (m.id === "BTC") return 0;
+    var a = Math.abs(m.value);
+    return a >= 10 ? 2 : 3;
+  }
+  function dir(v) { return v > 0 ? "up" : v < 0 ? "down" : "flat"; }
+  function sign(v) { return v > 0 ? "+" : v < 0 ? "−" : ""; }
+  function arrow(v) { return v > 0 ? "▲" : v < 0 ? "▼" : "−"; }
+  function pctText(p) { return p == null ? "" : sign(p) + num(Math.abs(p), 2) + "%"; }
+  function changeText(m) {
+    if (m.group === "rate") {
+      return arrow(m.change) + " " + num(Math.abs(m.change * 100), 1) + "bp";
+    }
+    return arrow(m.change) + " " + num(Math.abs(m.change), decimals(m)) +
+      (m.changePct != null ? " (" + pctText(m.changePct) + ")" : "");
+  }
+  function unitText(m) { return m.unit === "pt" ? "" : m.unit; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* ---------- 스파크라인 ---------- */
+  function sparkline(m) {
+    var c = m.closes || [];
+    if (c.length < 2) return "";
+    var W = 112, H = 48, P = 3;
+    var min = Math.min.apply(null, c), max = Math.max.apply(null, c);
+    var span = max - min || 1;
+    var pts = c.map(function (v, i) {
+      var x = P + (i * (W - 2 * P)) / (c.length - 1);
+      var y = P + (H - 2 * P) * (1 - (v - min) / span);
+      return [x, y];
+    });
+    var line = pts.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ");
+    var area = "M" + pts[0][0].toFixed(1) + "," + (H - P) + " L" + line.replace(/ /g, " L") +
+      " L" + pts[pts.length - 1][0].toFixed(1) + "," + (H - P) + " Z";
+    var d = dir(c[c.length - 1] - c[0]);
+    var last = pts[pts.length - 1];
+    var label = "최근 1개월 " + (d === "up" ? "상승" : d === "down" ? "하락" : "보합") + " 추이";
+    return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="' + label + '">' +
+      '<path d="' + area + '" fill="var(--' + d + ')" opacity=".10"/>' +
+      '<polyline points="' + line + '" fill="none" stroke="var(--' + d + ')" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
+      '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.4" fill="var(--' + d + ')"/>' +
+      "</svg>";
+  }
+  function monthChange(m) {
+    var c = m.closes || [];
+    if (c.length < 2) return null;
+    if (m.group === "rate") return { text: "1개월 " + sign(c[c.length - 1] - c[0]) + num(Math.abs((c[c.length - 1] - c[0]) * 100), 0) + "bp", d: dir(c[c.length - 1] - c[0]) };
+    var p = (c[c.length - 1] / c[0] - 1) * 100;
+    return { text: "1개월 " + pctText(p), d: dir(p) };
+  }
+
+  /* ---------- 카드 ---------- */
+  function cardHTML(m) {
+    var ctl = '<div class="ctl">' +
+      '<button type="button" class="mv" data-mv="-1" aria-label="' + esc(m.name) + ' 앞으로">↑</button>' +
+      '<button type="button" class="mv" data-mv="1" aria-label="' + esc(m.name) + ' 뒤로">↓</button>' +
+      '<button type="button" class="eye" aria-label="' + esc(m.name) + ' 숨기기/보이기">👁</button>' +
+      '<button type="button" class="handle" aria-label="끌어서 순서 변경">⠿</button></div>';
+    if (m.error || m.value == null) {
+      return '<div class="name">' + esc(m.name) + "<small>" + esc(m.symbol) + "</small></div>" + ctl +
+        '<div class="val">데이터를 받지 못했어요</div><div class="chg flat">—</div><div class="spark"></div>' +
+        '<div class="meta"><span>' + esc(m.groupName) + "</span><span></span></div>";
+    }
+    var d = dir(m.change);
+    var mc = monthChange(m);
+    return '<div class="name">' + esc(m.name) + "<small>" + esc(m.symbol) + "</small></div>" + ctl +
+      '<div class="val">' + num(m.value, decimals(m)) + (unitText(m) ? '<span class="unit">' + esc(unitText(m)) + "</span>" : "") + "</div>" +
+      '<div class="chg ' + d + '">' + changeText(m) + "</div>" +
+      '<div class="spark">' + sparkline(m) + "</div>" +
+      '<div class="meta"><span>' + esc(m.asOf || "") + (m.note ? " · " + esc(m.note) : "") + "</span>" +
+      (mc ? '<span class="' + mc.d + '">' + mc.text + "</span>" : "<span></span>") + "</div>";
+  }
+
+  var grid = document.getElementById("grid");
+  var editing = false;
+  var currentTab = store.get("tab", "all");
+
+  function loadOrder() {
+    var saved = store.get("order", null);
+    var order = [];
+    if (Array.isArray(saved)) saved.forEach(function (id) { if (BY_ID[id] && order.indexOf(id) < 0) order.push(id); });
+    DEFAULT_ORDER.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    return order;
+  }
+  function loadHidden() {
+    var h = store.get("hidden", []);
+    return Array.isArray(h) ? h.filter(function (id) { return BY_ID[id]; }) : [];
+  }
+  var hidden = loadHidden();
+
+  function render() {
+    grid.innerHTML = "";
+    loadOrder().forEach(function (id) {
+      var m = BY_ID[id];
+      var el = document.createElement("article");
+      el.className = "card" + (m.error ? " err" : "") + (hidden.indexOf(id) >= 0 ? " is-hidden" : "");
+      el.dataset.id = id;
+      el.dataset.group = m.group;
+      el.innerHTML = cardHTML(m);
+      grid.appendChild(el);
+    });
+    applyFilter();
+  }
+  function saveOrder() {
+    var ids = Array.prototype.map.call(grid.children, function (el) { return el.dataset.id; });
+    store.set("order", ids);
+  }
+
+  /* ---------- 그룹 탭 ---------- */
+  var TABS = [["all", "전체"], ["us", "미국"], ["kr", "한국"], ["fx", "환율"], ["cmd", "원자재"], ["rate", "금리"], ["etc", "기타"]];
+  function inTab(g, tab) {
+    if (tab === "all") return true;
+    if (tab === "etc") return g === "etc" || g === "asia";
+    return g === tab;
+  }
+  var tabsEl = document.getElementById("tabs");
+  TABS.forEach(function (t) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = t[1]; b.dataset.tab = t[0];
+    b.addEventListener("click", function () { currentTab = t[0]; store.set("tab", currentTab); applyFilter(); });
+    tabsEl.appendChild(b);
+  });
+  if (!TABS.some(function (t) { return t[0] === currentTab; })) currentTab = "all";
+  function applyFilter() {
+    Array.prototype.forEach.call(tabsEl.children, function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.tab === currentTab));
+    });
+    var visible = 0;
+    Array.prototype.forEach.call(grid.children, function (el) {
+      var show = inTab(el.dataset.group, currentTab);
+      el.classList.toggle("filtered", !show);
+      if (show && (editing || !el.classList.contains("is-hidden"))) visible++;
+    });
+    document.getElementById("empty").style.display = visible ? "none" : "block";
+  }
+
+  /* ---------- 편집 ---------- */
+  var editBtn = document.getElementById("editBtn");
+  editBtn.addEventListener("click", function () {
+    editing = !editing;
+    document.body.classList.toggle("editing", editing);
+    editBtn.textContent = editing ? "완료" : "편집";
+    editBtn.classList.toggle("primary", editing);
+    editBtn.setAttribute("aria-pressed", String(editing));
+    applyFilter();
+  });
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    store.del("order"); store.del("hidden");
+    hidden = [];
+    render();
+  });
+  grid.addEventListener("click", function (e) {
+    var btn = e.target.closest("button");
+    if (!btn || !editing) return;
+    var card = btn.closest(".card");
+    var id = card.dataset.id;
+    if (btn.classList.contains("eye")) {
+      var i = hidden.indexOf(id);
+      if (i >= 0) hidden.splice(i, 1); else hidden.push(id);
+      card.classList.toggle("is-hidden", i < 0);
+      store.set("hidden", hidden);
+      applyFilter();
+    } else if (btn.classList.contains("mv")) {
+      var step = Number(btn.dataset.mv);
+      var sib = step < 0 ? card.previousElementSibling : card.nextElementSibling;
+      while (sib && sib.classList.contains("filtered")) sib = step < 0 ? sib.previousElementSibling : sib.nextElementSibling;
+      if (!sib) return;
+      if (step < 0) grid.insertBefore(card, sib); else grid.insertBefore(card, sib.nextElementSibling);
+      saveOrder();
+      btn.focus();
+    }
+  });
+
+  /* 드래그: Pointer Events (마우스·터치·펜 공통) */
+  var drag = null;
+  grid.addEventListener("pointerdown", function (e) {
+    var h = e.target.closest(".handle");
+    if (!h || !editing) return;
+    e.preventDefault();
+    var card = h.closest(".card");
+    drag = { card: card, id: e.pointerId };
+    card.classList.add("dragging");
+    try { h.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+  });
+  window.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    drag.card.style.pointerEvents = "none";
+    var under = document.elementFromPoint(e.clientX, e.clientY);
+    drag.card.style.pointerEvents = "";
+    var target = under && under.closest(".card");
+    if (target && target !== drag.card && target.parentNode === grid) {
+      var r = target.getBoundingClientRect();
+      var cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+      var after = cols > 1 ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+      grid.insertBefore(drag.card, after ? target.nextElementSibling : target);
+    }
+    // 화면 가장자리 근처면 자동 스크롤
+    if (e.clientY < 60) window.scrollBy(0, -12);
+    else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+  });
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    drag.card.classList.remove("dragging");
+    drag = null;
+    saveOrder();
+  }
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+
+  /* ---------- 테마 ---------- */
+  var themes = ["auto", "light", "dark"], themeNames = { auto: "자동", light: "라이트", dark: "다크" };
+  var theme = store.get("theme", "auto");
+  if (themes.indexOf(theme) < 0) theme = "auto";
+  var themeBtn = document.getElementById("themeBtn");
+  function applyTheme() {
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
+    themeBtn.textContent = "테마: " + themeNames[theme];
+  }
+  themeBtn.addEventListener("click", function () {
+    theme = themes[(themes.indexOf(theme) + 1) % themes.length];
+    store.set("theme", theme);
+    applyTheme();
+  });
+  applyTheme();
+
+  /* ---------- 날짜 + 오늘의 한 줄 요약 ---------- */
+  function headerDate() {
+    var g = DATA.generatedAt || "";
+    var mm = g.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!mm) return g;
+    var wd = "일월화수목금토"[new Date(Date.UTC(+mm[1], +mm[2] - 1, +mm[3])).getUTCDay()];
+    return +mm[1] + "년 " + +mm[2] + "월 " + +mm[3] + "일 (" + wd + ") · " + g.slice(11) + " 기준";
+  }
+  function ok(id) { var m = BY_ID[id]; return m && !m.error && m.value != null ? m : null; }
+  function colored(text, v) { return '<b class="' + dir(v) + '">' + text + "</b>"; }
+  function vixMood(v) {
+    if (v < 15) return "안정";
+    if (v < 20) return "보통";
+    if (v < 30) return "경계";
+    return "공포";
+  }
+  function summary() {
+    var parts = [];
+    var nq = ok("IXIC"), sp = ok("GSPC");
+    if (nq) parts.push("간밤 나스닥 " + colored(pctText(nq.changePct), nq.changePct));
+    else if (sp) parts.push("간밤 S&P500 " + colored(pctText(sp.changePct), sp.changePct));
+    var ks = ok("KS11");
+    if (ks) parts.push("코스피 " + colored(pctText(ks.changePct), ks.changePct));
+    var fx = ok("USDKRW");
+    if (fx) parts.push("원/달러 " + num(fx.value, 0) + "원(" + colored(pctText(fx.changePct), fx.changePct) + ")");
+    var vix = ok("VIX");
+    if (vix) parts.push("VIX " + num(vix.value, 1) + " " + vixMood(vix.value));
+    var line1 = parts.length ? parts.join(", ") : "받은 데이터가 없어요.";
+
+    var extra = [];
+    var movers = MARKETS.filter(function (m) { return !m.error && m.changePct != null; })
+      .sort(function (a, b) { return Math.abs(b.changePct) - Math.abs(a.changePct); });
+    if (movers.length) {
+      var t = movers[0];
+      extra.push("가장 크게 움직인 지표: " + esc(t.name) + " " + colored(pctText(t.changePct), t.changePct));
+    }
+    var spr = ok("SPREAD");
+    if (spr && spr.value < 0) extra.push("장단기 금리 역전(" + num(spr.value, 2) + "%p)");
+    var t10 = ok("US10Y");
+    if (t10 && Math.abs(t10.change) >= 0.1) extra.push("미국채 10년 " + sign(t10.change) + num(Math.abs(t10.change * 100), 0) + "bp 급변");
+    if (vix && vix.changePct != null && vix.changePct >= 10) extra.push("VIX 급등(" + pctText(vix.changePct) + ")");
+
+    return '<span class="label">오늘의 한 줄 요약</span>' + line1 +
+      (extra.length ? '<span class="sub">' + extra.join(" · ") + "</span>" : "");
+  }
+
+  document.getElementById("date").textContent = headerDate();
+  document.getElementById("summary").innerHTML = summary();
+  var fails = MARKETS.filter(function (m) { return m.error; }).map(function (m) { return m.name; });
+  document.getElementById("footer").innerHTML =
+    "데이터: " + esc(DATA.source || "") + " · 갱신 " + esc(DATA.generatedAt || "") +
+    "<br>전일 종가 대비 · 지연된 시세이며 투자 권유가 아닙니다" +
+    (fails.length ? "<br>받지 못한 지표: " + esc(fails.join(", ")) : "");
+
+  render();
+})();
+</script>
+</body>
+</html>
