@@ -1,0 +1,25 @@
+{
+ "_comment": "FF 주간 일정에 없는 한국·연간 이벤트. 공식 일정표에서 확인한 날짜만 넣는다. time 이 null 이면 시각 미정(종일). tz 는 time 의 기준 시간대.",
+ "_sources": {
+  "fomc": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (2026-12-22 확인, 2027 FOMC Meetings. 각 회의 둘째 날 14:00 ET 성명 발표가 관례)",
+  "bok": "https://www.bok.or.kr/portal/bbs/B0000502/view.do?menuNo=201265&nttId=11066075 (한국은행 보도자료 공보 2026-10-25호, 2026-10-29, '2027년 금융통화위원회 정기회의 개최 및 의사록 공개 예정일정' PDF에서 통화정책방향 결정회의만)"
+ },
+ "events": [
+  {"date": "2027-01-27", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정", "impact": "high", "source": "fomc"},
+  {"date": "2027-03-17", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정 (경제전망 포함)", "impact": "high", "source": "fomc"},
+  {"date": "2027-04-28", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정", "impact": "high", "source": "fomc"},
+  {"date": "2027-06-09", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정 (경제전망 포함)", "impact": "high", "source": "fomc"},
+  {"date": "2027-07-28", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정", "impact": "high", "source": "fomc"},
+  {"date": "2027-09-15", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정 (경제전망 포함)", "impact": "high", "source": "fomc"},
+  {"date": "2027-10-27", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정", "impact": "high", "source": "fomc"},
+  {"date": "2027-11-17", "time": "14:00", "tz": "America/New_York", "country": "미국", "title": "FOMC 금리결정 (경제전망 포함)", "impact": "high", "source": "fomc"},
+  {"date": "2027-01-14", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"},
+  {"date": "2027-02-25", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"},
+  {"date": "2027-04-09", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"},
+  {"date": "2027-05-27", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"},
+  {"date": "2027-07-15", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"},
+  {"date": "2027-08-26", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"},
+  {"date": "2027-10-15", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"},
+  {"date": "2027-11-25", "time": null, "tz": "Asia/Seoul", "country": "한국", "title": "한국은행 금통위 기준금리 결정", "impact": "high", "source": "bok"}
+ ]
+}

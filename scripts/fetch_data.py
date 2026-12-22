@@ -1,23 +1,36 @@
-"""yfinance로 시장 지표의 최근 1개월 일봉을 받아 data/markets.json 을 만든다.
+"""시장 지표(1년 일봉)와 경제 일정을 받아 data/markets.json 을 만든다.
 
-실패한 심볼은 건너뛰지 않고 error 필드를 채워 남긴다(화면에서 '데이터 없음' 카드로 표시).
+- 지표: yfinance 1년 일봉 -> 현재값/전일대비 + 이동평균·52주 범위·수익률·변동성 통계,
+  스파크라인용 최근 1개월 종가. 실패한 심볼은 error 필드를 채워 남긴다.
+- 일정: ForexFactory 주간 일정(JSON, 미국 동부 시각 -> KST) + data/events_manual.json.
+  받기 실패 시 calendar.error 를 채우고 나머지는 정상 진행.
 """
 from __future__ import annotations
 
 import json
 import math
+import re
+import statistics
 import sys
-from datetime import datetime, timedelta, timezone
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import yfinance as yf
 
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # pragma: no cover
+    ZoneInfo = None
+
 KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "markets.json"
+MANUAL_EVENTS = ROOT / "data" / "events_manual.json"
 
-# (id, 심볼 후보들, 이름, 그룹, 단위, 배수)
-# 심볼 후보는 앞에서부터 시도하고 첫 성공을 쓴다.
+SPARK_DAYS = 22  # 스파크라인: 최근 약 1개월(거래일)
+
+# (id, 심볼 후보들, 이름, 그룹, 단위, 배수) — 심볼 후보는 앞에서부터 시도
 SYMBOLS = [
     ("GSPC", ["^GSPC"], "S&P 500", "us", "pt", 1),
     ("IXIC", ["^IXIC"], "나스닥", "us", "pt", 1),
@@ -49,12 +62,47 @@ GROUP_NAMES = {
 }
 
 
-def _clean(v):
-    return None if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))) else v
+# ---------------------------------------------------------------- 지표 통계
+def _r(v, d=4):
+    if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
+        return None
+    return round(v, d)
+
+
+def _ma(vals, n):
+    return sum(vals[-n:]) / n if len(vals) >= n else None
+
+
+def _ret(vals, n):
+    return (vals[-1] / vals[-1 - n] - 1) * 100 if len(vals) > n and vals[-1 - n] else None
+
+
+def compute_stats(vals, is_rate=False):
+    """vals: 1년 종가(오래된 것 -> 최근). 금리는 수익률(%) 대신 변화폭(%p)도 같이."""
+    cur = vals[-1]
+    hi, lo = max(vals), min(vals)
+    st = {
+        "ma20": _r(_ma(vals, 20)), "ma50": _r(_ma(vals, 50)),
+        "ma60": _r(_ma(vals, 60)), "ma200": _r(_ma(vals, 200)),
+        "hi52": _r(hi), "lo52": _r(lo),
+        "ddFromHigh": _r((cur / hi - 1) * 100 if hi else None, 2),
+        "pos1y": _r((cur - lo) / (hi - lo) * 100 if hi != lo else 50.0, 1),
+        "ret1w": _r(_ret(vals, 5), 2), "ret1m": _r(_ret(vals, 21), 2), "ret3m": _r(_ret(vals, 63), 2),
+        "days": len(vals),
+    }
+    for n in (20, 50, 60, 200):
+        ma = st[f"ma{n}"]
+        st[f"vsMa{n}"] = _r((cur / ma - 1) * 100, 2) if ma else None
+    rets = [vals[i] / vals[i - 1] - 1 for i in range(max(1, len(vals) - 20), len(vals)) if vals[i - 1]]
+    st["vol20"] = _r(statistics.pstdev(rets) * math.sqrt(252) * 100, 2) if len(rets) >= 5 else None
+    if is_rate:  # 금리는 bp 변화가 의미 있음
+        for key, n in (("chg1w", 5), ("chg1m", 21), ("chg3m", 63)):
+            st[key] = _r(cur - vals[-1 - n], 4) if len(vals) > n else None
+    return st
 
 
 def fetch_one(symbol: str, mult: float):
-    hist = yf.Ticker(symbol).history(period="1mo", interval="1d", auto_adjust=False)
+    hist = yf.Ticker(symbol).history(period="1y", interval="1d", auto_adjust=False)
     if hist is None or hist.empty or "Close" not in hist:
         raise RuntimeError("빈 데이터")
     closes = hist["Close"].dropna()
@@ -62,22 +110,21 @@ def fetch_one(symbol: str, mult: float):
         raise RuntimeError(f"종가 {len(closes)}개뿐")
     dates = [d.strftime("%Y-%m-%d") for d in closes.index]
     vals = [round(float(v) * mult, 4) for v in closes.values]
-    last_ts = closes.index[-1]
-    return dates, vals, last_ts
+    return dates, vals
 
 
-def build_record(id_, symbol, name, group, unit, dates, vals, last_ts, note=None):
+def build_record(id_, symbol, name, group, unit, dates, vals, note=None):
     value, prev = vals[-1], vals[-2]
     change = value - prev
     pct = (change / prev * 100) if prev else None
-    # 일봉 인덱스는 거래소 현지 자정이라 KST로 바꾸면 오해를 부른다 -> 거래일(현지) 그대로 표시
-    asof = f"{last_ts.strftime('%Y-%m-%d')} 기준"
     rec = {
         "id": id_, "symbol": symbol, "name": name, "group": group,
         "groupName": GROUP_NAMES[group], "unit": unit,
-        "value": round(value, 4), "prev": round(prev, 4),
-        "change": round(change, 4), "changePct": _clean(round(pct, 4) if pct is not None else None),
-        "closes": vals, "dates": dates, "asOf": asof, "error": None,
+        "value": _r(value), "prev": _r(prev), "change": _r(change), "changePct": _r(pct),
+        "closes": vals[-SPARK_DAYS:], "dates": dates[-SPARK_DAYS:],
+        # 일봉 인덱스는 거래소 현지 자정 -> 거래일(현지) 그대로 표시
+        "asOf": f"{dates[-1]} 기준", "error": None,
+        "stats": compute_stats(vals, is_rate=(group == "rate")),
     }
     if note:
         rec["note"] = note
@@ -89,40 +136,21 @@ def error_record(id_, symbols, name, group, unit, err):
         "id": id_, "symbol": symbols[0], "name": name, "group": group,
         "groupName": GROUP_NAMES[group], "unit": unit, "value": None, "prev": None,
         "change": None, "changePct": None, "closes": [], "dates": [], "asOf": None,
-        "error": err,
+        "error": err, "stats": None,
     }
 
 
-def spread_record(r10, r2):
-    """장단기 금리차(10년-2년), 공통 날짜 기준. 단위 %p, 변화는 bp로도 보여줄 수 있게."""
-    m2 = dict(zip(r2["dates"], r2["closes"]))
-    dates, vals = [], []
-    for d, v in zip(r10["dates"], r10["closes"]):
-        if d in m2:
-            dates.append(d)
-            vals.append(round(v - m2[d], 4))
-    if len(vals) < 2:
-        raise RuntimeError("공통 날짜 부족")
-    value, prev = vals[-1], vals[-2]
-    return {
-        "id": "SPREAD", "symbol": f"{r10['symbol']} - {r2['symbol']}",
-        "name": "장단기 금리차(10Y-2Y)", "group": "rate", "groupName": GROUP_NAMES["rate"],
-        "unit": "%p", "value": value, "prev": prev, "change": round(value - prev, 4),
-        "changePct": None, "closes": vals, "dates": dates, "asOf": r10["asOf"], "error": None,
-        "note": "계산값" + (" (2년물 대신 13주물 ^IRX 사용)" if r2["symbol"] == "^IRX" else ""),
-    }
-
-
-def main() -> int:
-    records = []
+def fetch_markets():
+    records, full = [], {}
     for id_, cands, name, group, unit, mult in SYMBOLS:
         last_err = None
         for i, sym in enumerate(cands):
             try:
-                dates, vals, ts = fetch_one(sym, mult)
+                dates, vals = fetch_one(sym, mult)
                 note = f"{cands[0]} 대신 {sym} 사용" if i > 0 else None
-                records.append(build_record(id_, sym, name, group, unit, dates, vals, ts, note))
-                print(f"  OK   {sym:10s} {name} = {vals[-1]}")
+                records.append(build_record(id_, sym, name, group, unit, dates, vals, note))
+                full[id_] = (dates, vals)
+                print(f"  OK   {sym:10s} {name} = {vals[-1]} ({len(vals)}일)")
                 break
             except Exception as e:  # noqa: BLE001
                 last_err = f"{sym}: {e}"
@@ -130,28 +158,205 @@ def main() -> int:
             records.append(error_record(id_, cands, name, group, unit, last_err))
             print(f"  FAIL {cands[0]:10s} {name} -> {last_err}")
 
+    # 장단기 금리차(10년-2년): 공통 날짜 기준 1년 계산
     by_id = {r["id"]: r for r in records}
     try:
-        if by_id["US10Y"]["error"] or by_id["US2Y"]["error"]:
+        if "US10Y" not in full or "US2Y" not in full:
             raise RuntimeError("10년/2년 데이터 없음")
-        sp = spread_record(by_id["US10Y"], by_id["US2Y"])
+        m2 = dict(zip(*full["US2Y"]))
+        dates, vals = [], []
+        for d, v in zip(*full["US10Y"]):
+            if d in m2:
+                dates.append(d)
+                vals.append(round(v - m2[d], 4))
+        if len(vals) < 2:
+            raise RuntimeError("공통 날짜 부족")
+        sp = build_record("SPREAD", f"{by_id['US10Y']['symbol']} - {by_id['US2Y']['symbol']}",
+                          "장단기 금리차(10Y-2Y)", "rate", "%p", dates, vals,
+                          "계산값" + (" (2년물 대신 13주물 ^IRX)" if by_id["US2Y"]["symbol"] == "^IRX" else ""))
+        sp["changePct"] = None
     except Exception as e:  # noqa: BLE001
         sp = error_record("SPREAD", ["^TNX - 2Y"], "장단기 금리차(10Y-2Y)", "rate", "%p", str(e))
     idx = next(i for i, r in enumerate(records) if r["id"] == "US2Y")
     records.insert(idx + 1, sp)
+    return records
+
+
+# ---------------------------------------------------------------- 경제 일정
+FF_URLS = [
+    "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
+    "https://nfs.faireconomy.media/ff_calendar_nextweek.json",  # 없으면(404) 조용히 건너뜀
+]
+# ForexFactory 통화 코드 -> 표시 국가. 여기에 없는 통화(CAD/AUD/NZD/CHF 등)는 제외.
+FF_COUNTRY = {"USD": "미국", "EUR": "유로", "JPY": "일본", "CNY": "중국", "GBP": "영국", "KRW": "한국"}
+FF_IMPACT = {"High": "high", "Medium": "medium", "Low": "low", "Holiday": "holiday"}
+
+# 이벤트 이름 한국어 번역(정확히 일치 우선, 이후 접두어 규칙)
+TITLE_KO = {
+    "CPI": "소비자물가지수(CPI)", "Core CPI": "근원 소비자물가지수(CPI)",
+    "PPI": "생산자물가지수(PPI)", "Core PPI": "근원 생산자물가지수(PPI)",
+    "Core PCE Price Index": "근원 PCE 물가지수", "PCE Price Index": "PCE 물가지수",
+    "Non-Farm Employment Change": "비농업고용", "ADP Non-Farm Employment Change": "ADP 민간고용",
+    "Unemployment Rate": "실업률", "Unemployment Claims": "신규 실업수당청구",
+    "Average Hourly Earnings": "평균 시간당 임금", "JOLTS Job Openings": "JOLTS 구인건수",
+    "Retail Sales": "소매판매", "Core Retail Sales": "근원 소매판매",
+    "GDP": "GDP", "Advance GDP": "GDP 속보치", "Prelim GDP": "GDP 잠정치", "Final GDP": "GDP 확정치",
+    "GDP Price Index": "GDP 물가지수", "Final GDP Price Index": "GDP 물가지수 확정치",
+    "Federal Funds Rate": "FOMC 금리결정", "FOMC Statement": "FOMC 성명",
+    "FOMC Press Conference": "FOMC 기자회견", "FOMC Meeting Minutes": "FOMC 의사록",
+    "FOMC Economic Projections": "FOMC 경제전망",
+    "BOJ Policy Rate": "일본은행 금리결정", "BOJ Press Conference": "일본은행 기자회견",
+    "BOJ Gov Ueda Speaks": "우에다 일본은행 총재 발언", "Monetary Policy Statement": "통화정책 성명",
+    "Main Refinancing Rate": "ECB 금리결정", "ECB Press Conference": "ECB 기자회견",
+    "ECB President Lagarde Speaks": "라가르드 ECB 총재 발언",
+    "Official Bank Rate": "영란은행 금리결정",
+    "ISM Manufacturing PMI": "ISM 제조업 PMI", "ISM Services PMI": "ISM 서비스업 PMI",
+    "Manufacturing PMI": "제조업 PMI", "Services PMI": "서비스업 PMI",
+    "Caixin Manufacturing PMI": "차이신 제조업 PMI", "Caixin Services PMI": "차이신 서비스업 PMI",
+    "CB Consumer Confidence": "컨퍼런스보드 소비자신뢰지수",
+    "UoM Consumer Sentiment": "미시간대 소비자심리", "UoM Inflation Expectations": "미시간대 기대인플레이션",
+    "Durable Goods Orders": "내구재 주문", "Core Durable Goods Orders": "근원 내구재 주문",
+    "Industrial Production": "산업생산", "Trade Balance": "무역수지",
+    "Building Permits": "건축허가", "Housing Starts": "주택착공",
+    "Existing Home Sales": "기존주택 판매", "New Home Sales": "신규주택 판매",
+    "Pending Home Sales": "주택 매매 계약", "Crude Oil Inventories": "원유 재고",
+    "Tokyo Core CPI": "도쿄 근원 소비자물가", "National Core CPI": "일본 근원 소비자물가",
+    "Empire State Manufacturing Index": "뉴욕주 제조업지수",
+    "Philly Fed Manufacturing Index": "필라델피아 연은 제조업지수",
+    "1-y Loan Prime Rate": "1년 대출우대금리(LPR)", "5-y Loan Prime Rate": "5년 대출우대금리(LPR)",
+    "Bank Holiday": "휴일", "Christmas Day": "크리스마스 휴일", "Boxing Day": "박싱데이 휴일",
+    "New Year's Day": "신정 휴일",
+}
+TITLE_PREFIX = [
+    ("Fed Chair ", "연준 의장 "), ("German ", "독일 "), ("French ", "프랑스 "), ("Italian ", "이탈리아 "),
+    ("Spanish ", "스페인 "), ("Flash ", "예비 "), ("Prelim ", "잠정 "), ("Final ", "확정 "),
+    ("Revised ", "수정 "), ("Core ", "근원 "),
+]
+SUFFIX_KO = {"m/m": "지난달 대비", "y/y": "1년 전 대비", "q/q": "지난 분기 대비", "q/y": "1년 전 같은 분기 대비"}
+
+
+def translate_title(title: str) -> str:
+    t = title.strip()
+    suffix = ""
+    m = re.search(r"\s+([mqy]/[mqy])$", t)
+    if m:
+        suffix = f" ({SUFFIX_KO.get(m.group(1), m.group(1))})"
+        t = t[: m.start()]
+
+    def tr(s):
+        if s in TITLE_KO:
+            return TITLE_KO[s]
+        m2 = re.match(r"(?:Fed Chair|FOMC Member|Fed Governor) (\w+) Speaks$", s)
+        if m2:
+            return f"연준 {m2.group(1)} 발언"
+        for en, ko in TITLE_PREFIX:
+            if s.startswith(en) and len(s) > len(en):
+                rest = tr(s[len(en):])
+                if rest is not None:
+                    return ko + rest
+        return None
+
+    ko = tr(t)
+    return (ko + suffix) if ko else title
+
+
+def _get_json(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (BWebStockInsight)"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def fetch_ff():
+    events, errors, ok = [], [], 0
+    for url in FF_URLS:
+        try:
+            data = _get_json(url)
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{url.rsplit('/', 1)[-1]}: {e}")
+            continue
+        for x in data:
+            country = FF_COUNTRY.get(x.get("country"))
+            impact = FF_IMPACT.get(x.get("impact"), "low")
+            if not country or impact == "low":
+                continue
+            dt = datetime.fromisoformat(x["date"]).astimezone(KST)
+            # 휴일은 시각이 의미 없는 자리표시값 -> 원래(현지) 날짜의 종일 일정으로
+            is_holiday = impact == "holiday"
+            events.append({
+                "date": x["date"][:10] if is_holiday else dt.strftime("%Y-%m-%d"),
+                "time": None if is_holiday else dt.strftime("%H:%M"),
+                "country": country, "title": translate_title(x.get("title", "")),
+                "titleEn": x.get("title", ""), "impact": impact,
+                "forecast": x.get("forecast") or None, "previous": x.get("previous") or None,
+                "actual": x.get("actual") or None, "source": "ForexFactory",
+            })
+    return events, errors, ok
+
+
+def load_manual():
+    raw = json.loads(MANUAL_EVENTS.read_text(encoding="utf-8"))
+    out = []
+    for e in raw.get("events", []):
+        d, t, tz = e["date"], e.get("time"), e.get("tz", "Asia/Seoul")
+        if t:
+            if ZoneInfo is None:
+                raise RuntimeError("zoneinfo 필요 (pip install tzdata)")
+            local = datetime.fromisoformat(f"{d}T{t}").replace(tzinfo=ZoneInfo(tz))
+            k = local.astimezone(KST)
+            d, t = k.strftime("%Y-%m-%d"), k.strftime("%H:%M")
+        out.append({
+            "date": d, "time": t, "country": e["country"], "title": e["title"], "titleEn": "",
+            "impact": e.get("impact", "high"), "forecast": None, "previous": None, "actual": None,
+            "source": raw.get("_sources", {}).get(e.get("source"), e.get("source", "manual")),
+        })
+    return out
+
+
+def fetch_calendar():
+    now = datetime.now(KST)
+    monday = (now - timedelta(days=now.weekday())).date()
+    cal = {"weekStart": monday.isoformat(), "events": [], "error": None, "ffErrors": []}
+    ff, errs, ok = fetch_ff()
+    cal["ffErrors"] = errs
+    if not ok:
+        cal["error"] = "ForexFactory 일정을 받지 못했어요"
+    try:
+        manual = load_manual()
+    except Exception as e:  # noqa: BLE001
+        manual = []
+        cal["ffErrors"].append(f"events_manual.json: {e}")
+    # 수동 일정: 이번 주~다음 주 범위 + 미래 전체(다음 FOMC/금통위 안내용)
+    keep = [e for e in manual if date.fromisoformat(e["date"]) >= monday]
+    evs = ff + keep
+    evs.sort(key=lambda e: (e["date"], e["time"] or "00:00"))
+    cal["events"] = evs
+    print(f"  일정: FF {len(ff)}건(주간 피드 {ok}개 성공), 수동 {len(keep)}건" +
+          (f", 오류 {errs}" if errs else ""))
+    return cal
+
+
+def main() -> int:
+    records = fetch_markets()
+    try:
+        calendar = fetch_calendar()
+    except Exception as e:  # noqa: BLE001
+        calendar = {"weekStart": None, "events": [], "error": f"일정 처리 실패: {e}", "ffErrors": []}
+        print(f"  일정 실패: {e}")
 
     ok = [r for r in records if not r["error"]]
     out = {
         "generatedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
-        "source": "Yahoo Finance (yfinance)",
+        "source": "Yahoo Finance (yfinance), ForexFactory",
         "groups": GROUP_NAMES,
         "okCount": len(ok),
         "failCount": len(records) - len(ok),
         "markets": records,
+        "calendar": calendar,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"저장: {OUT} (성공 {len(ok)} / 전체 {len(records)})")
+    print(f"저장: {OUT} (지표 성공 {len(ok)} / 전체 {len(records)}, 일정 {len(calendar['events'])}건)")
     return 0 if ok else 1
 
 
