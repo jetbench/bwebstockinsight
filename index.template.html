@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
 <title>아침 1분 시장 대시보드</title>
 <meta name="claude:search" content="출근 전 1분 안에 시장을 점검하는 한국어 모닝 대시보드입니다. 해외주식 매수 검토, 국내주식, 바쁜 직장인 요약, 안전자산 점검 등 목적을 고르면 환율·지수 추세·VIX·금리를 규칙 기반으로 판단해 결론과 근거 숫자를 보여줍니다. 미국·한국·아시아 지수, 환율, 원자재, 금리와 이번 주 주요 경제 일정(한국시간)을 한 화면에서 보고, 세부 지표 카드는 순서 편집과 숨기기가 가능합니다.">
 <style>
@@ -14,21 +13,30 @@
     --caution: #c2410c; --caution-bg: #fdece3; --today: #fff8e1;
     --shadow: 0 1px 2px rgba(0,0,0,.06), 0 1px 1px rgba(0,0,0,.03);
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0f1115; --card: #181b21; --text: #eef0f3; --sub: #9aa3ae; --line: #2a2f37;
-      --up: #ff5b66; --down: #5b9bff; --flat: #9aa3ae; --accent: #eef0f3; --chip: #232832;
-      --good: #4ade80; --good-bg: #13291c; --neutral: #facc15; --neutral-bg: #2b2611;
-      --caution: #fb923c; --caution-bg: #33200f; --today: #2a2614; --shadow: none;
-    }
-  }
+  /* 기본은 라이트. 다크는 루트의 data-theme="dark"(스위치 또는 뷰어가 지정)일 때만. */
+  :root { color-scheme: light; }
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #0f1115; --card: #181b21; --text: #eef0f3; --sub: #9aa3ae; --line: #2a2f37;
     --up: #ff5b66; --down: #5b9bff; --flat: #9aa3ae; --accent: #eef0f3; --chip: #232832;
     --good: #4ade80; --good-bg: #13291c; --neutral: #facc15; --neutral-bg: #2b2611;
     --caution: #fb923c; --caution-bg: #33200f; --today: #2a2614; --shadow: none;
   }
   * { box-sizing: border-box; }
+  /* 다크모드 스위치(전구) */
+  .lamp { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; }
+  .lamp .track { position: relative; width: 46px; height: 26px; border-radius: 13px; background: #fde68a;
+    transition: background .2s; flex: 0 0 auto; }
+  .lamp .knob { position: absolute; top: 2px; left: 22px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center;
+    transition: left .2s; color: #d97706; }
+  .lamp .knob svg { width: 15px; height: 15px; display: block; }
+  .lamp[aria-checked="true"] .track { background: #374151; }
+  .lamp[aria-checked="true"] .knob { left: 2px; background: #1f2937; color: #9ca3af; }
+  .lamp .rays { transition: opacity .2s; }
+  .lamp[aria-checked="true"] .rays { opacity: 0; }
+  .lamp .lbl { font-size: 13px; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .lamp .track, .lamp .knob { transition: none; } }
   html, body { margin: 0; background: var(--bg); color: var(--text); }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
@@ -244,7 +252,10 @@
         <div class="date" id="date"></div>
       </div>
       <div class="actions">
-        <button type="button" id="themeBtn" aria-label="화면 테마 바꾸기">테마</button>
+        <button type="button" id="themeBtn" class="lamp" role="switch" aria-checked="false" aria-label="다크 모드">
+          <span class="track" aria-hidden="true"><span class="knob"><svg viewBox="0 0 24 24"><g class="rays" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v2M3.5 5l1.4 1.4M20.5 5l-1.4 1.4M1.5 12h2M20.5 12h2"/></g><path d="M12 6a5.5 5.5 0 0 0-3.2 10V18h6.4v-2A5.5 5.5 0 0 0 12 6z" fill="currentColor"/><path d="M9.5 20h5M10.5 22.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span>
+          <span class="lbl" id="themeLbl" aria-hidden="true">불 켜짐</span>
+        </button>
         <button type="button" id="editBtn" aria-pressed="false">편집</button>
       </div>
     </div>
@@ -1090,20 +1101,38 @@
   window.addEventListener("pointercancel", endDrag);
 
   /* ---------- 테마 ---------- */
-  var themes = ["auto", "light", "dark"], themeNames = { auto: "자동", light: "라이트", dark: "다크" };
-  var theme = store.get("theme", "auto");
-  if (themes.indexOf(theme) < 0) theme = "auto";
-  var themeBtn = document.getElementById("themeBtn");
+  /* 다크모드 스위치: 라이트(불 켜짐) / 다크(불 꺼짐) 두 가지뿐. 기본 라이트.
+     예전 저장값 "auto"는 라이트로 읽는다. 저장값이 없고 뷰어가 루트에 data-theme="dark"를 줬으면 다크로 시작. */
+  var root = document.documentElement;
+  var themeBtn = document.getElementById("themeBtn"), themeLbl = document.getElementById("themeLbl");
+  var savedTheme = store.get("theme", null);
+  // "auto"(예전 값)는 고른 적 없음으로 보고 기본값(라이트)으로 읽는다. 뷰어가 다크를 주면 다크.
+  if (savedTheme === "auto") { store.del("theme"); savedTheme = null; }
+  var theme = savedTheme === "dark" ? "dark" : savedTheme === "light" ? "light"
+    : root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  var syncing = false;
   function applyTheme() {
-    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", theme);
-    themeBtn.textContent = "테마: " + themeNames[theme];
+    syncing = true;
+    root.setAttribute("data-theme", theme);
+    syncing = false;
+    var dark = theme === "dark";
+    themeBtn.setAttribute("aria-checked", String(dark));
+    themeLbl.textContent = dark ? "불 꺼짐" : "불 켜짐";
+    themeBtn.title = dark ? "지금 다크 모드예요. 누르면 밝게 바뀌어요" : "지금 라이트 모드예요. 누르면 어둡게 바뀌어요";
   }
   themeBtn.addEventListener("click", function () {
-    theme = themes[(themes.indexOf(theme) + 1) % themes.length];
+    theme = theme === "dark" ? "light" : "dark";
     store.set("theme", theme);
     applyTheme();
   });
+  // 사용자가 아직 고르지 않았을 때 뷰어가 data-theme 을 바꾸면 따라간다
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (syncing || store.get("theme", null) === "dark" || store.get("theme", null) === "light") return;
+      var t = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      if (t !== theme) { theme = t; applyTheme(); }
+    }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  }
   applyTheme();
 
   /* ---------- 날짜·하단 ---------- */
