@@ -258,6 +258,29 @@
   .ev.key { border-left: 3px solid var(--caution); padding-left: 8px; margin-left: -11px; }
   .ev .keytag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--card); background: var(--caution);
     border-radius: 4px; padding: 0 6px; margin-right: 6px; vertical-align: 1px; }
+  .policy-banner { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--chip); border-left: 4px solid var(--down); font-size: 14px; line-height: 1.5; }
+  .policy-banner p { margin: 0; } .policy-banner p + p { margin-top: 4px; }
+  .policy-banner .small { font-size: 13px; color: var(--sub); }
+  .policy-banner.strong { background: var(--caution-bg); border-left-color: var(--caution); }
+  .policy-banner.strong b { color: var(--caution); }
+  .policy-card { margin-top: 10px; }
+  .cd-row { display: flex; align-items: center; gap: 12px; }
+  .cd-d { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; padding: 4px 10px; border-radius: 10px; background: var(--chip); font-variant-numeric: tabular-nums; }
+  .cd-d.big { font-size: 34px; padding: 8px 14px; }
+  .cd-t { font-size: 14px; line-height: 1.5; }
+  .cd-line { margin-top: 8px; font-size: 14px; }
+  .sep-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--neutral-bg); color: var(--neutral); margin-left: 4px; }
+  .rate-big { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0; }
+  .rate-big .muted { font-size: 13px; font-weight: 400; }
+  .steps { display: flex; align-items: flex-end; gap: 8px; margin: 10px 0 4px; }
+  .step { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .step-bar { width: 100%; max-width: 38px; border-radius: 4px 4px 0 0; }
+  .step-bar.up { background: var(--up); } .step-bar.down { background: var(--down); }
+  .step-v { font-weight: 700; } .step-d { color: var(--sub); }
+  .meets { list-style: none; margin: 8px 0; padding: 0; }
+  .meets li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .meets li .md { font-weight: 600; min-width: 150px; }
+  .meets li.past { opacity: .5; }
   footer { color: var(--sub); font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.6; }
   .empty { color: var(--sub); text-align: center; padding: 30px 0; display: none; }
   @media (max-width: 380px) {
@@ -274,6 +297,7 @@
   <p><b>시험 운영 중인 사이트예요</b> · 숫자와 판단이 틀릴 수 있어요 · 투자 판단은 본인 책임이며 투자 권유가 아니에요</p>
 </div>
 <div class="wrap">
+  <div class="policy-banner" id="policyBanner" role="status" hidden></div>
   <header>
     <div class="top">
       <div>
@@ -299,6 +323,7 @@
   <nav class="chips" id="lenses" aria-label="내 목적"></nav>
 
   <section class="panel" id="verdict" aria-live="polite"></section>
+  <section class="panel policy-card" id="policyCard" aria-label="다음 미국 금리 결정" hidden></section>
   <section class="sigs" id="sigs" aria-label="판단 근거 신호"></section>
   <section class="panel lens-extra" id="lensExtra" hidden></section>
 
@@ -359,6 +384,8 @@
     asia: { good: 0.5, bad: -0.5 },
     // 한국 주식 관점: 신호 4개 점수 합(좋아요 +1, 조심해요 -1)
     domestic: { good: 2, bad: -2 },
+    // 금리 결정: 2년 국채 금리 - 기준금리 중간값이 이 값(%p)보다 크면 인상 쪽, 작으면(음수) 인하 쪽, 사이면 동결 쪽
+    policy: { expectBand: 0.25, weekBeforeDays: 7 },
     // 안전자산
     gold: { highPos: 80, lowPos: 30 },
     dxy: { strong1m: 2.0, weak1m: -2.0 },
@@ -455,6 +482,9 @@
     spread: ["경기 경고등 (장단기 금리차)", "10년 금리에서 2년 금리를 뺀 값이에요. 보통은 0보다 크지만, 0보다 작아지면(역전) 경기가 나빠질 수 있다는 경고 신호로 자주 언급돼요."],
     gold: ["금", "대표적인 안전자산이에요. 시장이 불안할 때 찾는 사람이 많아져 값이 오르는 경우가 많아요."],
     asia: ["아시아 증시", "일본(니케이)과 중국(상해) 증시예요. 한국장과 같은 시간대라 분위기를 함께 타는 경우가 많아요."],
+    fomc: ["FOMC (미국 금리 결정 회의)", "미국 중앙은행(연준)이 1년에 8번 모여 기준금리를 정하는 회의예요. 결과는 한국시간 새벽(보통 3~4시)에 나오고, 전 세계 주식·환율이 크게 움직이는 경우가 많아요."],
+    bok: ["금통위 (한국 금리 결정)", "한국은행 금융통화위원회가 1년에 8번 한국 기준금리를 정해요. 대출금리와 원/달러 환율에 영향을 줘요."],
+    rateGap: ["한미 금리차", "미국 기준금리와 한국 기준금리의 차이예요. 미국이 더 높으면 더 높은 이자를 찾아 돈이 달러로 옮겨가기 쉬워 원화가 약해지는 경우가 많아요."],
     kospi: ["코스피·코스닥", "코스피는 삼성전자 같은 큰 회사 중심의 한국 대표 지수, 코스닥은 중소·성장 기업 중심 지수예요."],
     trendUs: ["미국 증시 흐름", "S&P500(미국 대표 500개 회사)과 나스닥(기술주 중심)이 최근 평균 가격보다 위에 있는지로 흐름을 판단해요."]
   };
@@ -648,7 +678,8 @@
     { id: "busy", name: "1분 요약", sigs: ["us", "vix", "fx", "rate"] },
     { id: "abroad", name: "미국 주식 살까?", sigs: ["fx", "us", "vix", "rate"] },
     { id: "domestic", name: "한국 주식 오늘은?", sigs: ["night", "krw", "kr", "asia"] },
-    { id: "safe", name: "안전자산(금·달러)", sigs: ["gold", "dxy", "vixSafe", "spread"] }
+    { id: "safe", name: "안전자산(금·달러)", sigs: ["gold", "dxy", "vixSafe", "spread"] },
+    { id: "rates", name: "금리 결정(FOMC)", sigs: [] }
   ];
   var LENS_BY = {};
   LENSES.forEach(function (l) { LENS_BY[l.id] = l; });
@@ -668,6 +699,7 @@
     storm: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 28h20a8 8 0 0 0 0-16 11 11 0 0 0-21 3 6.5 6.5 0 0 0 1 13z" fill="currentColor"/><path d="M25 30l-6 9h5l-2 7 8-10h-5l3-6z" fill="currentColor"/></svg>',
     good: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M15 24.5l6 6 12-13" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     neutral: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M15 24h18" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>',
+    calendar: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="36" height="33" rx="5" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M6 19h36M16 5v8M32 5v8" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="30" r="4" fill="currentColor"/></svg>',
     caution: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5L44 41H4z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 18v11" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="34.5" r="2.2" fill="currentColor"/></svg>'
   };
 
@@ -737,6 +769,13 @@
       else { head = "조심할 신호가 " + cautions.length + "개 있어요 (" + cautions.map(function (s) { return s.title.replace(/ \(.*\)/, ""); }).join(", ") + ")"; action = "현금 비중·분산 같은 위험 관리를 한 번 점검해 볼 만한 날이에요"; }
       var lv = cautions.length >= 2 ? "caution" : cautions.length ? "neutral" : "good";
       return { kicker: "안전자산·위험 신호 점검", head: head, action: action, icon: lv, iconLevel: lv, lines: [], extra: "" };
+    },
+    rates: function () {
+      var m = nextMeeting(POLICY.fomc || []), mood = fedMood();
+      var head = m ? ddayText(ddayOf(m)) + " · " + meetLabel(m) + " 발표" : "다음 FOMC 일정이 아직 없어요";
+      return { kicker: "다음 미국 금리 결정(FOMC)" + (m && m.sep ? " · 점도표 나오는 회의" : ""), head: head,
+        actionLabel: "시장 분위기", action: mood ? mood.text + " (2년 금리로 본 대략적인 분위기예요)" : "2년 금리 데이터가 없어 분위기를 계산하지 못했어요",
+        icon: "calendar", iconLevel: "neutral", lines: [["미국 금리", esc(fedRangeText(POLICY.fed))], ["한국 금리", POLICY.korea ? num(POLICY.korea.rate, 2) + "%" : "—"]], extra: "" };
     }
   };
 
@@ -786,7 +825,7 @@
     document.getElementById("verdict").innerHTML =
       '<div class="verdict"><div class="icon ' + c.iconLevel + '">' + ICONS[c.icon] + "</div>" +
       '<div><div class="kicker">' + esc(c.kicker) + '</div><div class="head">' + esc(c.head) + "</div></div></div>" +
-      '<div class="action"><b>그래서?</b> ' + esc(c.action) + "</div>" +
+      '<div class="action"><b>' + esc(c.actionLabel || "그래서?") + "</b> " + esc(c.action) + "</div>" +
       (c.lines.length ? '<ul class="lines">' + c.lines.map(function (l) { return '<li><span class="k">' + l[0] + "</span><span>" + l[1] + "</span></li>"; }).join("") + "</ul>" : "") +
       (c.extra ? '<div class="extra">' + c.extra + "</div>" : "");
     var box = document.getElementById("sigs");
@@ -797,6 +836,8 @@
       el.innerHTML = sigHTML(s);
       box.appendChild(el);
     });
+    box.hidden = !sigs.length;
+    renderPolicyCard();
     renderLensExtra();
   }
   document.getElementById("sigs").addEventListener("click", function (e) {
@@ -1332,7 +1373,7 @@
   }
   function renderLensExtra() {
     var el = document.getElementById("lensExtra");
-    var html = currentLens === "abroad" ? abroadExtraHTML() : currentLens === "domestic" ? domesticExtraHTML() : "";
+    var html = currentLens === "abroad" ? abroadExtraHTML() : currentLens === "domestic" ? domesticExtraHTML() : currentLens === "rates" ? ratesExtraHTML() : "";
     el.innerHTML = html;
     el.hidden = !html;
   }
@@ -1403,10 +1444,158 @@
     renderWatch();
   });
 
+  /* =====================================================================
+   * 금리 결정(FOMC·금통위) — 공식 출처(FRED, 연준 일정표, 한국은행)만. 예측·추천 없이 상태만 설명.
+   * ===================================================================== */
+  var POLICY = DATA.policy || { fed: null, fomc: [], bok: [], korea: null };
+  function pad2(x) { return (x < 10 ? "0" : "") + x; }
+  function meetEpoch(m) { // KST 날짜·시각 -> epoch. 시각 미정이면 그날 0시
+    var p = m.date.split("-"), hm = (m.time || "00:00").split(":");
+    return Date.UTC(+p[0], +p[1] - 1, +p[2], +hm[0], +hm[1]) - KST_MS;
+  }
+  function kstDayNum(ep) { var k = kstParts(ep); return Date.UTC(k.y, k.mo, k.d) / 864e5; }
+  function ddayOf(m) { return kstDayNum(meetEpoch(m)) - kstDayNum(Date.now()); }
+  function ddayText(n) { return n > 0 ? "D-" + n : n === 0 ? "D-day" : "D+" + (-n); }
+  function meetLabel(m) {
+    var p = m.date.split("-");
+    return +p[1] + "월 " + +p[2] + "일(" + wdOf(m.date) + ")" + (m.time ? " " + (+m.time.slice(0, 2) < 6 ? "새벽 " : "") + m.time : "");
+  }
+  function nextMeeting(list) {
+    var now = Date.now();
+    return list.filter(function (m) { return meetEpoch(m) + (m.time ? 0 : 864e5) > now; })[0] || null;
+  }
+  function lastMeeting(list) {
+    var now = Date.now(), past = list.filter(function (m) { return meetEpoch(m) <= now; });
+    return past[past.length - 1] || null;
+  }
+  function fedRangeText(f) { return f ? num(f.lower, 2) + "~" + num(f.upper, 2) + "%" : "—"; }
+  function bpWord(bp) { return num(Math.abs(bp) / 100, 2) + "%p " + (bp > 0 ? "인상" : "인하"); }
+  function fedMood() {
+    var f = POLICY.fed, t2 = ok("US2Y");
+    if (!f || !t2) return null;
+    var mid = (f.lower + f.upper) / 2, gap = t2.value - mid, band = RULES.policy.expectBand;
+    var mood = gap < -band ? "시장은 앞으로 금리 인하 쪽을 더 예상하는 분위기" : gap > band ? "시장은 앞으로 금리 인상 쪽을 더 예상하는 분위기" : "시장은 당분간 동결 쪽을 예상하는 분위기";
+    return { text: mood + "예요", why: "미국 2년 국채 금리 " + num(t2.value, 2) + "%가 기준금리 중간값 " + num(mid, 3) + "%보다 " + num(Math.abs(gap), 2) + "%p " + (gap >= 0 ? "높아요" : "낮아요") + " · 2년 금리로 본 대략적인 분위기예요" };
+  }
+  function fomcResultText(m) {
+    if (!m.result) return "결과는 공식 수치(FRED)가 반영되면 보여드려요";
+    var r = m.result;
+    if (r.changeBp === 0) return "결과: 동결 (" + num(r.lower, 2) + "~" + num(r.upper, 2) + "%)";
+    return "결과: " + bpWord(r.changeBp) + " (" + num(r.lower, 2) + "~" + num(r.upper, 2) + "%)";
+  }
+  function resultMeaning(bp) {
+    if (bp < 0) return "금리를 내리면 대출 이자 부담이 줄고, 주식에는 보통 우호적이며 달러는 약해지는 경우가 많아요";
+    if (bp > 0) return "금리를 올리면 대출 이자 부담이 커지고, 주식에는 부담이 되며 달러는 강해지는 경우가 많아요";
+    return "동결은 지금 금리를 유지한다는 뜻이에요. 발표문 표현에 따라 시장이 움직이는 경우가 많아요";
+  }
+  function bokResultText(m) {
+    if (!m.result) return "결과는 한국은행 발표를 확인하면 반영돼요";
+    return m.result.changeBp === 0 ? "결과: 동결 (" + num(m.result.rate, 2) + "%)" : "결과: " + bpWord(m.result.changeBp) + " (" + num(m.result.rate, 2) + "%)";
+  }
+  /* 강조 주간: 발표 7일 전 ~ 발표 다음 날 */
+  function weekState(list) {
+    var lead = RULES.policy.weekBeforeDays;
+    for (var i = 0; i < list.length; i++) {
+      var d = ddayOf(list[i]);
+      if (d <= lead && d >= -1) return { m: list[i], d: d, announced: Date.now() >= meetEpoch(list[i]) + (list[i].time ? 0 : 12 * 3600e3) };
+    }
+    return null;
+  }
+  function renderPolicyBanner() {
+    var el = document.getElementById("policyBanner"), html = "", level = "";
+    var f = weekState(POLICY.fomc || []), b = weekState(POLICY.bok || []);
+    if (f) {
+      level = f.d <= 1 ? " strong" : "";
+      var head = f.announced ? "미국 금리 결정(FOMC) 결과가 나왔어요" :
+        f.d === 0 ? "오늘 " + meetLabel(f.m).replace(/^.*\) /, "") + " 미국 금리 결정(FOMC) 발표예요" :
+        f.d === 1 ? "내일 " + meetLabel(f.m).replace(/^.*\) /, "") + " 미국 금리 결정(FOMC) 발표예요" :
+        "이번 주는 미국 금리 결정 주간이에요 (" + ddayText(f.d) + " · " + meetLabel(f.m) + " 발표)";
+      html += '<p><b>' + esc(head) + "</b> · " + (f.announced
+        ? esc(fomcResultText(f.m)) + (f.m.result ? " · " + esc(resultMeaning(f.m.result.changeBp)) : "")
+        : "발표 전후로 주가·환율이 크게 움직일 수 있어요") + "</p>";
+    }
+    if (b) {
+      html += '<p class="small"><b>' + (b.announced ? "한국은행 금통위 결과" : "한국은행 금리 결정(금통위) " + ddayText(b.d) + " · " + esc(meetLabel(b.m))) + "</b> · " +
+        (b.announced ? esc(bokResultText(b.m)) : "발표 날 원/달러 환율과 은행주가 움직일 수 있어요") + "</p>";
+      if (!f) level = b.d <= 1 ? " strong" : "";
+    }
+    el.className = "policy-banner" + level;
+    el.innerHTML = html;
+    el.hidden = !html;
+  }
+  function countdownHTML(big) {
+    var m = nextMeeting(POLICY.fomc || []), f = POLICY.fed, mood = fedMood();
+    var html = "";
+    if (m) {
+      var d = ddayOf(m);
+      html += '<div class="cd-row"><span class="cd-d' + (big ? " big" : "") + '">' + ddayText(d) + "</span>" +
+        '<span class="cd-t">다음 미국 금리 결정(FOMC)' + qBtn("fomc") + "<br><b>" + esc(meetLabel(m)) + " 발표</b>" + (m.sep ? ' <span class="sep-tag">점도표 나오는 회의</span>' : "") + "</span></div>";
+    } else html += '<p class="muted">다음 FOMC 일정이 아직 등록되지 않았어요.</p>';
+    html += '<div class="cd-line">지금 미국 기준금리 <b>' + (f ? fedRangeText(f) : "받지 못함") + "</b>" +
+      (f && f.changes && f.changes.length ? ' <span class="muted">(마지막 변경 ' + esc(f.changes[f.changes.length - 1].date) + ", " + bpWord(f.changes[f.changes.length - 1].changeBp) + ")</span>" : "") + "</div>";
+    if (POLICY.fedError) html += '<div class="muted">' + esc(POLICY.fedError) + "</div>";
+    if (mood) html += '<div class="cd-line">' + esc(mood.text) + '<div class="muted">' + esc(mood.why) + "</div></div>";
+    return html;
+  }
+  function renderPolicyCard() {
+    var el = document.getElementById("policyCard");
+    var show = currentLens === "busy" || currentLens === "abroad";
+    el.hidden = !show;
+    if (show) el.innerHTML = countdownHTML(false);
+  }
+  function stepBarsHTML(changes) {
+    if (!changes || !changes.length) return "";
+    var xs = changes.slice(-6), max = Math.max.apply(null, xs.map(function (c) { return c.upper; })) || 1;
+    return '<div class="steps" role="img" aria-label="최근 ' + xs.length + "번의 미국 기준금리 변경\">" + xs.map(function (c) {
+      return '<div class="step"><span class="step-v">' + num(c.upper, 2) + '%</span><span class="step-bar ' + (c.changeBp > 0 ? "up" : "down") +
+        '" style="height:' + Math.max(8, c.upper / max * 64).toFixed(0) + 'px"></span><span class="step-d">' + esc(c.date.slice(2, 7).replace("-", ".")) +
+        '</span><span class="step-c ' + (c.changeBp > 0 ? "up" : "down") + '">' + (c.changeBp > 0 ? "▲" : "▼") + num(Math.abs(c.changeBp) / 100, 2) + "</span></div>";
+    }).join("") + "</div>";
+  }
+  function meetingListHTML(list, resFn) {
+    var now = Date.now();
+    return '<ul class="meets">' + list.map(function (m) {
+      var past = meetEpoch(m) + (m.time ? 0 : 864e5) <= now;
+      return '<li class="' + (past ? "past" : "") + '"><span class="md">' + esc(meetLabel(m)) + "</span>" +
+        (m.sep ? '<span class="sep-tag">점도표 나오는 회의</span>' : "") +
+        (past ? '<span class="muted">' + esc(resFn(m).replace("결과: ", "")) + "</span>" : '<span class="muted">' + ddayText(ddayOf(m)) + "</span>") + "</li>";
+    }).join("") + "</ul>";
+  }
+  function ratesExtraHTML() {
+    var f = POLICY.fed, k = POLICY.korea, html = "";
+    html += "<h2>지금 미국 기준금리</h2>";
+    if (f) {
+      html += '<div class="rate-big">' + fedRangeText(f) + ' <span class="muted">(' + esc(f.asOf) + " 기준)</span></div>" +
+        '<p class="muted">연준은 기준금리를 하나의 숫자가 아니라 0.25%p 폭의 범위로 정해요. 아래는 최근 ' + Math.min(6, f.changes.length) + "번의 변경이에요.</p>" + stepBarsHTML(f.changes);
+    } else html += '<p class="muted">' + esc(POLICY.fedError || "미국 기준금리를 받지 못했어요") + "</p>";
+    var fy = (POLICY.fomc || []);
+    html += '<h2 style="margin-top:16px">FOMC 일정 <span class="muted" style="font-weight:400">한국시간 발표</span></h2>' + meetingListHTML(fy, fomcResultText) +
+      '<p class="muted">"점도표 나오는 회의"는 연준 위원들의 앞으로 금리 예상이 함께 나오는 회의라 시장이 더 크게 반응하는 경우가 많아요.</p>';
+    html += '<h2 style="margin-top:16px">한국 기준금리 (금통위)' + qBtn("bok") + "</h2>";
+    if (k) {
+      var h = k.history || [], prev = h[1];
+      html += '<div class="rate-big">' + num(k.rate, 2) + '% <span class="muted">(' + esc(k.changedOn) + (prev ? ", " + bpWord(Math.round((k.rate - prev.rate) * 100)) : "") + ")</span></div>";
+      if (f) {
+        var gap = f.upper - k.rate;
+        html += '<p class="tip"><b>한미 금리차</b>' + qBtn("rateGap") + " 미국(상단 " + num(f.upper, 2) + "%)이 한국(" + num(k.rate, 2) + "%)보다 " + num(Math.abs(gap), 2) + "%p " + (gap >= 0 ? "높아요" : "낮아요") + ". " +
+          (gap > 0 ? "미국 금리가 더 높으면 돈이 달러 쪽으로 몰리기 쉬워 원화가 약해지는 경우가 많아요." : "한국 금리가 더 높거나 같으면 원화에 주는 부담은 덜한 편이에요.") + "</p>";
+      }
+      html += '<p class="muted">출처: 한국은행 기준금리 추이 (' + esc(k.checkedOn) + " 확인)</p>";
+    }
+    html += meetingListHTML(POLICY.bok || [], bokResultText);
+    html += '<h2 style="margin-top:16px">금리가 내 주식에 미치는 영향</h2><ul class="lines">' +
+      '<li><span class="k">성장주</span><span>금리가 오르면 미래 이익의 가치가 낮게 평가돼 기술·성장주가 흔들리는 경우가 많아요.</span></li>' +
+      '<li><span class="k">환율</span><span>미국 금리가 높게 유지되면 달러가 강해지기 쉬워, 원화로 미국 주식을 살 때 부담이 커지는 경우가 많아요.</span></li>' +
+      '<li><span class="k">대출</span><span>기준금리가 내리면 대출 이자 부담이 줄어 소비·투자에 숨통이 트이는 경우가 많아요.</span></li></ul>' +
+      '<p class="muted">출처: 미국 기준금리 FRED(세인트루이스 연은) · FOMC 일정 연준 · 한국 금통위 일정·기준금리 한국은행. 예측이나 투자 권유가 아니에요.</p>';
+    return html;
+  }
+
   render();
   renderLens();
   renderCal();
   renderWatch();
+  renderPolicyBanner();
 })();
 </script>
 </body>

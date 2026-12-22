@@ -342,10 +342,101 @@ def load_manual():
         out.append({
             "date": d, "time": t, "country": e["country"], "title": e["title"], "titleEn": "",
             "impact": e.get("impact", "high"), "forecast": None, "previous": None, "actual": None,
-            "key": bool(e.get("key", False)),
+            "key": bool(e.get("key", False)), "kind": e.get("kind"), "sep": bool(e.get("sep", False)),
+            "localDate": e["date"],
             "source": raw.get("_sources", {}).get(e.get("source"), e.get("source", "manual")),
         })
     return out
+
+
+# ---------------------------------------------------------------- 기준금리 (공식·키 없는 출처)
+FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
+
+
+FRED_UA = "BWebStockInsight/1.0 (+https://github.com/jetbench/bwebstockinsight)"  # FRED는 브라우저 흉내 UA를 막는 경우가 있음
+
+
+def _fred_series(series_id):
+    last = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(FRED_CSV.format(series_id), headers={"User-Agent": FRED_UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                text = r.read().decode("utf-8")
+            break
+        except Exception as e:  # noqa: BLE001
+            last = e
+    else:
+        raise RuntimeError(f"{series_id}: {last}")
+    out = {}
+    for line in text.splitlines()[1:]:
+        parts = line.strip().split(",")
+        if len(parts) == 2 and parts[1] not in ("", "."):
+            out[parts[0]] = float(parts[1])
+    if not out:
+        raise RuntimeError(f"{series_id}: 값 없음")
+    return out
+
+
+def _range_at(series, day, before=True):
+    """day(YYYY-MM-DD) 이전(before) 마지막 값 또는 이후 첫 값."""
+    keys = sorted(series)
+    if before:
+        cands = [k for k in keys if k < day]
+        return series[cands[-1]] if cands else None
+    cands = [k for k in keys if k > day]
+    return series[cands[0]] if cands else None
+
+
+def fetch_policy():
+    """미국 기준금리 목표 범위(FRED DFEDTARU/DFEDTARL), 한국 기준금리(수동, 한국은행 공식),
+    FOMC·금통위 전체 회의 목록과 지난 회의 결과. 실패하면 이전 값을 쓰지 않고 error 를 남긴다."""
+    raw = json.loads(MANUAL_EVENTS.read_text(encoding="utf-8"))
+    srcs = raw.get("_sources", {})
+    manual = load_manual()
+    res = {"fed": None, "fedError": None, "korea": None, "fomc": [], "bok": []}
+    up = lo = None
+    try:
+        up, lo = _fred_series("DFEDTARU"), _fred_series("DFEDTARL")
+        days = sorted(set(up) & set(lo))
+        changes, prev = [], None
+        for dd in days:
+            cur = (lo[dd], up[dd])
+            if prev is not None and cur != prev:
+                changes.append({"date": dd, "lower": cur[0], "upper": cur[1],
+                                "changeBp": round((cur[1] - prev[1]) * 100)})
+            prev = cur
+        last = days[-1]
+        res["fed"] = {"lower": lo[last], "upper": up[last], "asOf": last,
+                      "changes": changes[-8:], "source": "FRED (St. Louis Fed) DFEDTARU·DFEDTARL"}
+    except Exception as e:  # noqa: BLE001
+        res["fedError"] = f"미국 기준금리를 받지 못했어요 ({e})"
+    for e, rawe in zip(manual, raw.get("events", [])):
+        if e.get("kind") not in ("fomc", "bok"):
+            continue
+        m = {"date": e["date"], "time": e["time"], "localDate": e["localDate"], "title": e["title"],
+             "sep": e["sep"], "result": None}
+        if e["kind"] == "fomc" and up and lo:
+            b_u, b_l = _range_at(up, e["localDate"]), _range_at(lo, e["localDate"])
+            a_u, a_l = _range_at(up, e["localDate"], before=False), _range_at(lo, e["localDate"], before=False)
+            if b_u is not None and a_u is not None:
+                m["result"] = {"lower": a_l, "upper": a_u, "changeBp": round((a_u - b_u) * 100)}
+        res["fomc" if e["kind"] == "fomc" else "bok"].append(m)
+    kb = raw.get("koreaBaseRate")
+    if kb:
+        hist = kb.get("history", [])
+        res["korea"] = {"rate": kb["rate"], "changedOn": kb["changedOn"], "checkedOn": kb["checkedOn"],
+                        "history": hist, "source": srcs.get(kb.get("source"), kb.get("source"))}
+        for m in res["bok"]:
+            if kb["checkedOn"] >= m["date"]:
+                before = next((h["rate"] for h in hist if h["date"] < m["date"]), None)
+                after = next((h["rate"] for h in hist if h["date"] <= m["date"]), None)
+                if after is not None and before is not None:
+                    m["result"] = {"rate": after, "changeBp": round((after - before) * 100)}
+    print(f"  기준금리: 미국 {res['fed'] and (res['fed']['lower'], res['fed']['upper'])} " +
+          f"(변경 {len(res['fed']['changes']) if res['fed'] else 0}건), 한국 {kb and kb['rate']}, "
+          f"FOMC {len(res['fomc'])}회, 금통위 {len(res['bok'])}회" + (f", 오류 {res['fedError']}" if res["fedError"] else ""))
+    return res
 
 
 def fetch_calendar():
@@ -430,6 +521,10 @@ def main(argv=None) -> int:
     except Exception as e:  # noqa: BLE001
         kr_flow = {"markets": {}, "error": str(e)}
     try:
+        policy = fetch_policy()
+    except Exception as e:  # noqa: BLE001
+        policy = {"fed": None, "fedError": f"기준금리 처리 실패: {e}", "korea": None, "fomc": [], "bok": []}
+    try:
         calendar = fetch_calendar()
     except Exception as e:  # noqa: BLE001
         calendar = {"weekStart": None, "events": [], "error": f"일정 처리 실패: {e}", "ffErrors": []}
@@ -448,6 +543,7 @@ def main(argv=None) -> int:
         "stocks": stocks,
         "stockFails": stock_fails,
         "krFlow": kr_flow,
+        "policy": policy,
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".json.tmp")  # 다 쓴 뒤 바꿔치기: 읽는 쪽이 반쯤 쓴 파일을 보지 않게
