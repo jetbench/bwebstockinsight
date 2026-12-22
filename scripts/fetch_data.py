@@ -29,6 +29,24 @@ OUT = ROOT / "data" / "markets.json"
 MANUAL_EVENTS = ROOT / "data" / "events_manual.json"
 
 SPARK_DAYS = 22  # 스파크라인: 최근 약 1개월(거래일)
+BIG_MOVE_PCT = 1.0  # "하루 1% 넘게 움직인 날" 세기 기준
+# 한국 투자자별 순매수·오른/내린 종목 수: 네이버 증권 모바일 API(키 없음, 비공식·문서 없음).
+# 약관·차단 위험이 있으면 False 로 끄면 화면에서 해당 칸만 사라진다.
+KR_FLOW_ENABLED = True
+
+# 관심 종목 후보(미국·한국 대형주 30개). 화면에서 최대 5개 골라 등록.
+STOCKS = [
+    ("AAPL", "애플", "us"), ("MSFT", "마이크로소프트", "us"), ("NVDA", "엔비디아", "us"),
+    ("AMZN", "아마존", "us"), ("GOOGL", "알파벳(구글)", "us"), ("META", "메타", "us"),
+    ("TSLA", "테슬라", "us"), ("AVGO", "브로드컴", "us"), ("BRK-B", "버크셔 해서웨이", "us"),
+    ("JPM", "JP모건", "us"), ("LLY", "일라이 릴리", "us"), ("V", "비자", "us"),
+    ("NFLX", "넷플릭스", "us"), ("COST", "코스트코", "us"), ("AMD", "AMD", "us"),
+    ("005930.KS", "삼성전자", "kr"), ("000660.KS", "SK하이닉스", "kr"), ("373220.KS", "LG에너지솔루션", "kr"),
+    ("207940.KS", "삼성바이오로직스", "kr"), ("005380.KS", "현대차", "kr"), ("000270.KS", "기아", "kr"),
+    ("068270.KS", "셀트리온", "kr"), ("035420.KS", "NAVER", "kr"), ("035720.KS", "카카오", "kr"),
+    ("105560.KS", "KB금융", "kr"), ("055550.KS", "신한지주", "kr"), ("012450.KS", "한화에어로스페이스", "kr"),
+    ("329180.KS", "HD현대중공업", "kr"), ("005490.KS", "POSCO홀딩스", "kr"), ("028260.KS", "삼성물산", "kr"),
+]
 
 # (id, 심볼 후보들, 이름, 그룹, 단위, 배수) — 심볼 후보는 앞에서부터 시도
 SYMBOLS = [
@@ -93,6 +111,9 @@ def compute_stats(vals, is_rate=False):
     for n in (20, 50, 60, 200):
         ma = st[f"ma{n}"]
         st[f"vsMa{n}"] = _r((cur / ma - 1) * 100, 2) if ma else None
+    all_rets = [(vals[i] / vals[i - 1] - 1) * 100 for i in range(1, len(vals)) if vals[i - 1]]
+    st["bigMoves"] = sum(1 for r in all_rets if abs(r) > BIG_MOVE_PCT)
+    st["bigMovePct"] = BIG_MOVE_PCT
     rets = [vals[i] / vals[i - 1] - 1 for i in range(max(1, len(vals) - 20), len(vals)) if vals[i - 1]]
     st["vol20"] = _r(statistics.pstdev(rets) * math.sqrt(252) * 100, 2) if len(rets) >= 5 else None
     if is_rate:  # 금리는 bp 변화가 의미 있음
@@ -260,6 +281,16 @@ def translate_title(title: str) -> str:
     return (ko + suffix) if ko else title
 
 
+KEY_INDICATOR = re.compile(r"\b(CPI|PCE Price Index|Non-Farm Employment Change|GDP)\b")
+
+
+def is_key_indicator(title: str) -> bool:
+    """꼭 볼 지표: 미국 소비자물가(CPI), PCE 물가, 비농업고용, GDP(물가지수 제외). ADP는 제외."""
+    if title.startswith("ADP") or "GDP Price Index" in title:
+        return False
+    return bool(KEY_INDICATOR.search(title))
+
+
 def _get_json(url, timeout=20):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (BWebStockInsight)"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -290,6 +321,7 @@ def fetch_ff():
                 "titleEn": x.get("title", ""), "impact": impact,
                 "forecast": x.get("forecast") or None, "previous": x.get("previous") or None,
                 "actual": x.get("actual") or None, "source": "ForexFactory",
+                "key": country == "미국" and is_key_indicator(x.get("title", "")),
             })
     return events, errors, ok
 
@@ -308,6 +340,7 @@ def load_manual():
         out.append({
             "date": d, "time": t, "country": e["country"], "title": e["title"], "titleEn": "",
             "impact": e.get("impact", "high"), "forecast": None, "previous": None, "actual": None,
+            "key": bool(e.get("key", False)),
             "source": raw.get("_sources", {}).get(e.get("source"), e.get("source", "manual")),
         })
     return out
@@ -336,8 +369,59 @@ def fetch_calendar():
     return cal
 
 
+def fetch_stocks():
+    out, fails = [], []
+    for sym, name, market in STOCKS:
+        try:
+            dates, vals = fetch_one(sym, 1)
+            value, prev = vals[-1], vals[-2]
+            out.append({
+                "id": sym, "name": name, "market": market, "currency": "USD" if market == "us" else "KRW",
+                "value": _r(value), "change": _r(value - prev), "changePct": _r((value / prev - 1) * 100 if prev else None),
+                "asOf": dates[-1], "stats": compute_stats(vals),
+            })
+        except Exception as e:  # noqa: BLE001
+            fails.append(f"{sym}: {e}")
+    print(f"  관심 종목 후보: {len(out)}/{len(STOCKS)}" + (f", 실패 {fails}" if fails else ""))
+    return out, fails
+
+
+def _to_int(s):
+    return int(str(s).replace(",", "").replace("+", "")) if s not in (None, "") else None
+
+
+def fetch_kr_flow():
+    """코스피·코스닥 투자자별 순매수(억원)와 오른/내린 종목 수."""
+    if not KR_FLOW_ENABLED:
+        return None
+    res = {"source": "네이버 증권(비공식 모바일 API)", "unit": "억원", "markets": {}, "error": None}
+    for code, name in (("KOSPI", "코스피"), ("KOSDAQ", "코스닥")):
+        try:
+            d = _get_json(f"https://m.stock.naver.com/api/index/{code}/integration")
+            deal, ud = d.get("dealTrendInfo") or {}, d.get("upDownStockInfo") or {}
+            bd = deal.get("bizdate", "")
+            res["markets"][code] = {
+                "name": name, "date": f"{bd[:4]}-{bd[4:6]}-{bd[6:8]}" if len(bd) == 8 else None,
+                "personal": _to_int(deal.get("personalValue")), "foreign": _to_int(deal.get("foreignValue")),
+                "institutional": _to_int(deal.get("institutionalValue")),
+                "rise": _to_int(ud.get("riseCount")), "fall": _to_int(ud.get("fallCount")),
+                "steady": _to_int(ud.get("steadyCount")), "upper": _to_int(ud.get("upperCount")),
+                "lower": _to_int(ud.get("lowerCount")),
+            }
+        except Exception as e:  # noqa: BLE001
+            res["error"] = f"{code}: {e}"
+    res["fetchedAt"] = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
+    print(f"  한국 수급: {list(res['markets'])}" + (f", 오류 {res['error']}" if res["error"] else ""))
+    return res
+
+
 def main() -> int:
     records = fetch_markets()
+    stocks, stock_fails = fetch_stocks()
+    try:
+        kr_flow = fetch_kr_flow()
+    except Exception as e:  # noqa: BLE001
+        kr_flow = {"markets": {}, "error": str(e)}
     try:
         calendar = fetch_calendar()
     except Exception as e:  # noqa: BLE001
@@ -353,6 +437,9 @@ def main() -> int:
         "failCount": len(records) - len(ok),
         "markets": records,
         "calendar": calendar,
+        "stocks": stocks,
+        "stockFails": stock_fails,
+        "krFlow": kr_flow,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

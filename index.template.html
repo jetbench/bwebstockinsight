@@ -189,6 +189,42 @@
     z-index: 10; outline: 2px solid var(--down) !important; }
   .card.err .val { font-size: 15px; color: var(--sub); font-weight: 500; }
   .card.filtered { display: none !important; }
+  .lens-extra h2 { margin-bottom: 10px; }
+  .calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .calc label, .calc .inp { min-width: 0; }
+  .calc input { width: 100%; }
+  .calc label { font-size: 12.5px; color: var(--sub); display: flex; flex-direction: column; gap: 4px; }
+  .calc .inp { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px;
+    background: var(--bg); color: var(--text); font-size: 15px; }
+  .calc input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; padding: 9px 0; outline: none; }
+  .calc .inp:focus-within { outline: 2px solid var(--down); outline-offset: 1px; }
+  .calc-res { font-size: 17px; font-weight: 600; margin: 12px 0 4px; }
+  .tip { font-size: 13px; margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: var(--chip); line-height: 1.55; }
+  .tip b { margin-right: 4px; }
+  .flow { margin-top: 12px; }
+  .flow:first-of-type { margin-top: 0; }
+  .flow-h { font-size: 15px; }
+  .flow .lines { margin-top: 6px; padding-top: 6px; }
+  .flow .lines li .k { flex-basis: 52px; }
+  .ad { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px; background: var(--chip); }
+  .ad-up { background: var(--up); } .ad-down { background: var(--down); } .ad-flat { background: var(--line); }
+  .ad-l { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .w-row { padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .w-top { display: flex; align-items: center; gap: 8px; }
+  .w-name { font-weight: 700; flex: 1; min-width: 0; }
+  .w-name .c, .ev .c { display: inline-block; font-size: 11px; font-weight: 700; color: var(--sub); border: 1px solid var(--line);
+    border-radius: 4px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
+  .w-price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .w-del { min-height: 28px; padding: 2px 9px; font-size: 12px; }
+  .w-state { font-size: 13px; color: var(--sub); margin-top: 3px; line-height: 1.5; }
+  .w-add { margin-top: 10px; }
+  .w-add select { width: 100%; font: inherit; font-size: 15px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .keytag-s { font-size: 11px; font-weight: 700; color: var(--caution); }
+  .ev.key { border-left: 3px solid var(--caution); padding-left: 8px; margin-left: -11px; }
+  .ev .keytag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--card); background: var(--caution);
+    border-radius: 4px; padding: 0 6px; margin-right: 6px; vertical-align: 1px; }
   footer { color: var(--sub); font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.6; }
   .empty { color: var(--sub); text-align: center; padding: 30px 0; display: none; }
   @media (max-width: 380px) {
@@ -218,6 +254,7 @@
 
   <section class="panel" id="verdict" aria-live="polite"></section>
   <section class="sigs" id="sigs" aria-label="판단 근거 신호"></section>
+  <section class="panel lens-extra" id="lensExtra" hidden></section>
 
   <section class="panel cal" id="cal" aria-label="경제 일정">
     <div class="sec-head">
@@ -228,6 +265,11 @@
       </div>
     </div>
     <div class="cal-body" id="calBody"></div>
+  </section>
+
+  <section class="panel" id="watch" aria-label="관심 종목">
+    <div class="sec-head"><h2>관심 종목 <span class="muted" style="font-weight:400">최대 5개</span></h2></div>
+    <div id="watchBody" style="margin-top:8px"></div>
   </section>
 
   <details class="detail" id="detail">
@@ -428,7 +470,7 @@
       var m = ok("USDKRW");
       if (!m) return missing("fx", "환율 (원/달러)", "원/달러");
       var s = m.stats, lv = "neutral", h = "달러 값이 1년 중 중간쯤이에요";
-      if (s.pos1y <= RULES.fx.goodPosMax) { lv = "good"; h = "달러가 지금 싼 편이에요 → 미국 주식 사기 괜찮은 환율"; }
+      if (s.pos1y <= RULES.fx.goodPosMax) { lv = "good"; h = "달러가 지금 싼 편이에요 → 환전 부담이 적은 환율"; }
       else if (s.pos1y >= RULES.fx.cautionPosMin) { lv = "caution"; h = "달러가 비싼 편이에요 → 환전 부담이 커요"; }
       return { key: "fx", term: "fx", title: "환율 (원/달러)", level: lv, headline: h, value: num(m.value, 0) + "원",
         why: posPlain(s.pos1y, "싼", "비싼") + " · " + avgPlain(s.vsMa200, 200) + " · 어제보다 " + movePlain(m.changePct),
@@ -525,7 +567,7 @@
       var m = ok("GOLD");
       if (!m) return missing("gold", "금", "금");
       var s = m.stats, t = trendOf(m), lv = "neutral", h = "금값은 1년 중 중간쯤이에요";
-      if (s.pos1y >= RULES.gold.highPos) { lv = "caution"; h = "금값이 1년 중 비싼 편이에요 → 지금 따라 사기엔 부담"; }
+      if (s.pos1y >= RULES.gold.highPos) { lv = "caution"; h = "금값이 1년 중 비싼 편이에요 → 가격 부담이 있는 구간"; }
       else if (s.pos1y <= RULES.gold.lowPos) { lv = "good"; h = "금값이 1년 중 싼 편이에요 → 가격 부담은 적어요"; }
       return { key: "gold", term: "gold", title: "금", level: lv, headline: h, value: "$" + num(m.value, 0) + " /온스",
         why: posPlain(s.pos1y, "싼", "비싼") + " · " + avgPlain(s.vsMa200, 200) + " · 요즘 " + TREND_KO[t.state],
@@ -608,7 +650,7 @@
       ];
       var top = topEvents(3);
       var extra = top.length ? "<b>이번 주 꼭 볼 일정</b><br>" + top.map(function (e) {
-        return esc(shortDate(e.date)) + (e.time ? " " + e.time : "") + " · " + esc(e.country) + " " + esc(e.title) +
+        return (e.key ? '<span class="keytag-s">꼭 볼 지표</span> ' : "") + esc(shortDate(e.date)) + (e.time ? " " + e.time : "") + " · " + esc(e.country) + " " + esc(e.title) +
           (whyOf(e) ? ' <span class="muted">— ' + esc(whyOf(e)) + "</span>" : "");
       }).join("<br>") : "";
       return { kicker: "오늘의 시장 날씨", head: w.name + " — " + bits.join(", "), action: action,
@@ -619,16 +661,16 @@
       if (!S.fx.missing) parts.push(S.fx.level === "good" ? "달러가 싼 편이고" : S.fx.level === "caution" ? "달러가 비싼 편이고" : "환율은 중간쯤이고");
       if (tr) parts.push("미국 증시는 " + TREND_KO[tr.state] + (tr.near ? "이지만 최고점 근처예요" : "이에요"));
       if (S.fx.level === "caution") action = "환율이 비싼 편이라 환전을 여러 번에 나눠 하는 편이 무난해요";
-      else if ((tr && tr.state === "down") || S.vix.level === "caution") action = "급하게 살 필요는 없는 날이에요";
-      else if (tr && tr.state === "up" && tr.near) action = "최고점 근처라 한 번에 사기보다 나눠 사는 편이 무난해요";
-      else if (S.fx.level === "good" && tr && tr.state === "up") action = "환율도 흐름도 괜찮아 적립식 매수에 무난한 날이에요";
-      else if (S.fx.level === "good") action = "환율이 좋은 편이라 적립식으로 나눠 사기에 무난한 날이에요";
+      else if ((tr && tr.state === "down") || S.vix.level === "caution") action = "서두르지 않고 지켜보는 편이 무난한 날이에요";
+      else if (tr && tr.state === "up" && tr.near) action = "최고점 근처라 한 번에 움직이기보다 나눠서 접근하는 편이 무난해요";
+      else if (S.fx.level === "good" && tr && tr.state === "up") action = "환율도 흐름도 괜찮은 편이에요. 하던 대로 나눠서 접근해도 무리 없는 환경이에요";
+      else if (S.fx.level === "good") action = "환율 부담은 적은 편이에요. 방향은 뚜렷하지 않으니 나눠서 접근하는 편이 무난해요";
       else action = "방향이 뚜렷하지 않아 나눠서 접근하는 편이 무난해요";
       var fx = ok("USDKRW");
       var extra = fx ? "<b>" + num(RULES.krwAmount / 10000, 0) + "만원</b>을 달러로 바꾸면 약 <b>$" + num(RULES.krwAmount / fx.value, 0) +
         "</b>예요 (1달러 " + num(fx.value, 2) + "원 기준, 환전 수수료 제외)" : "";
       var lv = S.fx.level === "caution" || S.vix.level === "caution" || (tr && tr.state === "down") ? "caution" : S.fx.level === "good" && tr && tr.state === "up" ? "good" : "neutral";
-      return { kicker: "미국 주식 사기 전 점검", head: parts.join(" "), action: action, icon: lv, iconLevel: lv, lines: [], extra: extra };
+      return { kicker: "미국 주식 점검", head: parts.join(" "), action: action, icon: lv, iconLevel: lv, lines: [], extra: extra };
     },
     domestic: function (sigs) {
       var S = sigMap(sigs);
@@ -644,7 +686,7 @@
     safe: function (sigs) {
       var cautions = sigs.filter(function (s) { return !s.missing && s.level === "caution"; });
       var head, action;
-      if (!cautions.length) { head = "눈에 띄는 위험 신호는 없어요"; action = "안전자산을 서둘러 늘릴 이유는 크지 않은 편이에요"; }
+      if (!cautions.length) { head = "눈에 띄는 위험 신호는 없어요"; action = "위험 신호가 적어 평소처럼 지켜봐도 되는 상태예요"; }
       else if (cautions.length === 1) { head = cautions[0].headline.replace(/ → .*/, "") + " — 나머지는 괜찮아요"; action = "이 신호 하나만 조심해서 보면 되는 정도예요"; }
       else { head = "조심할 신호가 " + cautions.length + "개 있어요 (" + cautions.map(function (s) { return s.title.replace(/ \(.*\)/, ""); }).join(", ") + ")"; action = "현금 비중·분산 같은 위험 관리를 한 번 점검해 볼 만한 날이에요"; }
       var lv = cautions.length >= 2 ? "caution" : cautions.length ? "neutral" : "good";
@@ -709,6 +751,7 @@
       el.innerHTML = sigHTML(s);
       box.appendChild(el);
     });
+    renderLensExtra();
   }
   document.getElementById("sigs").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-smv]");
@@ -790,6 +833,8 @@
     var end = addDays(CAL.weekStart || kstToday(), 6);
     var xs = (CAL.events || []).filter(function (e) { return e.impact === "high" && !isPast(e) && e.date <= end; });
     if (!xs.length) xs = (CAL.events || []).filter(function (e) { return e.impact === "high" && !isPast(e); });
+    // 꼭 볼 지표(미국 CPI·PCE·비농업고용·GDP)를 먼저
+    xs = xs.filter(function (e) { return e.key; }).concat(xs.filter(function (e) { return !e.key; }));
     return xs.slice(0, n);
   }
   function nextOf(re) {
@@ -824,9 +869,9 @@
           if (e.forecast) nums.push("예상 " + esc(e.forecast));
           if (e.previous) nums.push("지난번 " + esc(e.previous));
           var imp = e.impact === "high" ? '<span class="imp high">높음</span>' : e.impact === "medium" ? '<span class="imp medium">중간</span>' : "";
-          html += '<div class="ev' + (isPast(e) ? " past" : "") + (e.impact === "holiday" ? " holiday" : "") + '">' +
+          html += '<div class="ev' + (isPast(e) ? " past" : "") + (e.impact === "holiday" ? " holiday" : "") + (e.key ? " key" : "") + '">' +
             '<span class="t">' + (e.time || "종일") + "</span>" +
-            '<span><span class="c">' + esc(e.country) + '</span><span class="n" title="' + esc(e.titleEn || "") + '">' + esc(e.title) + "</span>" + imp + "</span>" +
+            '<span>' + (e.key ? '<span class="keytag">꼭 볼 지표</span>' : "") + '<span class="c">' + esc(e.country) + '</span><span class="n" title="' + esc(e.titleEn || "") + '">' + esc(e.title) + "</span>" + imp + "</span>" +
             (nums.length ? '<span class="nums">' + nums.join(" · ") + "</span>" : "") +
             (whyOf(e) && e.impact !== "holiday" ? '<span class="why">왜 중요? ' + esc(whyOf(e)) + "</span>" : "") + "</div>";
         });
@@ -1075,9 +1120,155 @@
     "<br>데이터: " + esc(DATA.source || "") + " · 갱신 " + esc(DATA.generatedAt || "") + " · 지연된 시세, 1년 범위는 종가 기준" +
     (fails.length ? "<br>받지 못한 지표: " + esc(fails.join(", ")) : "");
 
+  /* =====================================================================
+   * 관점별 추가 패널: 미국 주식 → 환차손 계산기 / 한국 주식 → 투자자별 수급·오른/내린 종목 수
+   * ===================================================================== */
+  function eokText(v) { // 억원 단위 숫자 -> "1조 832억원"
+    if (v == null) return "—";
+    var a = Math.abs(v), jo = Math.floor(a / 10000), eok = a % 10000;
+    return (jo ? num(jo, 0) + "조 " : "") + (eok || !jo ? num(eok, 0) + "억" : "") + "원";
+  }
+  function fxCalcState() {
+    var v = store.get("fxcalc", null);
+    return v && typeof v === "object" ? v : { rate: "", usd: "" };
+  }
+  function fxCalcResult() {
+    var fx = ok("USDKRW");
+    var st = fxCalcState();
+    var rate = parseFloat(String(st.rate).replace(/,/g, "")), usd = parseFloat(String(st.usd).replace(/,/g, ""));
+    if (!fx) return '<p class="muted">원/달러 데이터가 없어 계산할 수 없어요.</p>';
+    if (!(rate > 0) || !(usd > 0)) return '<p class="muted">달러를 산 환율과 금액을 넣으면, 지금 환율(' + num(fx.value, 2) + "원)로 원화로 바꿀 때 환율 때문에 얼마나 이익·손해인지 보여드려요.</p>";
+    var diffWon = usd * (fx.value - rate), per = fx.value - rate, pct = (fx.value / rate - 1) * 100;
+    var head;
+    if (Math.abs(pct) < 0.05) head = "환율만 보면 거의 본전이에요";
+    else if (diffWon > 0) head = "환율 덕분에 약 <b class=\"up\">" + num(Math.round(diffWon), 0) + "원 이익</b>이에요";
+    else head = "환율 때문에 약 <b class=\"down\">" + num(Math.round(-diffWon), 0) + "원 손해</b>예요";
+    return '<p class="calc-res">' + head + "</p>" +
+      '<p class="muted">산 때 1달러 ' + num(rate, 2) + "원 → 지금 " + num(fx.value, 2) + "원 (1달러에 " + num(Math.abs(per), 2) + "원 " + (per >= 0 ? "올랐어요" : "내렸어요") + ", " + pctText(pct) + ")" +
+      " · $" + num(usd, 2) + "을 지금 바꾸면 약 " + num(Math.round(usd * fx.value), 0) + "원. 주가 변동과 환전 수수료는 빼고 환율만 계산했어요.</p>";
+  }
+  function abroadExtraHTML() {
+    var fx = ok("USDKRW"), st = fxCalcState();
+    var big = fx && fx.stats && fx.stats.bigMoves != null
+      ? "원/달러가 하루에 " + num(fx.stats.bigMovePct, 0) + "% 넘게 움직인 날은 최근 1년(" + fx.stats.days + "거래일) 중 " + fx.stats.bigMoves + "번" + (fx.stats.bigMoves <= fx.stats.days * 0.15 ? "뿐이에요" : "이었어요") + ". 대부분의 날은 조금씩 움직여요."
+      : "";
+    return '<h2>환율 이익·손해 계산기</h2>' +
+      '<div class="calc"><label>달러 산 환율<span class="inp"><input id="calcRate" inputmode="decimal" autocomplete="off" placeholder="예: 1,380" value="' + esc(st.rate) + '"><span>원</span></span></label>' +
+      '<label>산 달러 금액<span class="inp"><span>$</span><input id="calcUsd" inputmode="decimal" autocomplete="off" placeholder="예: 1,000" value="' + esc(st.usd) + '"></span></label></div>' +
+      '<div id="calcOut" aria-live="polite">' + fxCalcResult() + "</div>" +
+      '<p class="tip"><b>나눠 바꾸기</b> 환율은 맞히기 어려워서, 한 번에 바꾸기보다 여러 번에 나눠 바꾸면 평균 환율이 고르게 맞춰지는 편이에요.</p>' +
+      (big ? '<p class="tip"><b>환율은 얼마나 출렁이나</b> ' + esc(big) + "</p>" : "");
+  }
+  function flowRow(label, v) {
+    var w = v > 0 ? "샀어요" : v < 0 ? "팔았어요" : "그대로예요";
+    return '<li><span class="k">' + label + '</span><span class="' + dir(v) + '">' + (v > 0 ? "+" : v < 0 ? "−" : "") + eokText(v) + "</span><span class=\"muted\"> " + w + "</span></li>";
+  }
+  function flowSummary(f) {
+    var xs = [["개인", f.personal], ["외국인", f.foreign], ["기관", f.institutional]].filter(function (x) { return x[1] != null; });
+    if (!xs.length) return "";
+    xs.sort(function (a, b) { return b[1] - a[1]; });
+    var buyer = xs[0], seller = xs[xs.length - 1];
+    if (buyer[1] > 0 && seller[1] < 0) return seller[0] + "이 팔고 " + buyer[0] + "이 샀어요";
+    if (buyer[1] > 0) return buyer[0] + " 중심으로 샀어요";
+    return seller[0] + " 중심으로 팔았어요";
+  }
+  function domesticExtraHTML() {
+    var K = DATA.krFlow;
+    if (!K) return "";
+    var keys = ["KOSPI", "KOSDAQ"].filter(function (k) { return K.markets && K.markets[k]; });
+    if (!keys.length) return '<h2>오늘 누가 샀나</h2><p class="muted">투자자별 매매 정보를 받지 못했어요.</p>';
+    var html = '<h2>오늘 누가 샀나 <span class="muted" style="font-weight:400">' + esc(K.markets[keys[0]].date || "") + "</span></h2>";
+    keys.forEach(function (k) {
+      var f = K.markets[k];
+      var tot = (f.rise || 0) + (f.fall || 0) + (f.steady || 0);
+      var rp = tot ? (f.rise || 0) / tot * 100 : 0, fp = tot ? (f.fall || 0) / tot * 100 : 0;
+      html += '<div class="flow"><div class="flow-h"><b>' + esc(f.name) + "</b> " + esc(flowSummary(f)) + "</div>" +
+        '<ul class="lines">' + flowRow("개인", f.personal) + flowRow("외국인", f.foreign) + flowRow("기관", f.institutional) + "</ul>" +
+        (tot ? '<div class="ad" role="img" aria-label="오른 종목 ' + f.rise + "개, 내린 종목 " + f.fall + "개, 그대로 " + f.steady + '개">' +
+          '<span class="ad-up" style="width:' + rp.toFixed(1) + '%"></span><span class="ad-flat" style="width:' + (100 - rp - fp).toFixed(1) + '%"></span><span class="ad-down" style="width:' + fp.toFixed(1) + '%"></span></div>' +
+          '<div class="ad-l"><span class="up">오른 종목 ' + num(f.rise, 0) + "</span><span>그대로 " + num(f.steady, 0) + '</span><span class="down">내린 종목 ' + num(f.fall, 0) + "</span></div>" : "") +
+        "</div>";
+    });
+    html += '<p class="muted">출처: ' + esc(K.source || "") + " · " + esc(K.fetchedAt || "") + " 수집 · 장중에 받은 값은 잠정치예요" + (K.error ? " · 일부 실패(" + esc(K.error) + ")" : "") + "</p>";
+    return html;
+  }
+  function renderLensExtra() {
+    var el = document.getElementById("lensExtra");
+    var html = currentLens === "abroad" ? abroadExtraHTML() : currentLens === "domestic" ? domesticExtraHTML() : "";
+    el.innerHTML = html;
+    el.hidden = !html;
+  }
+  document.getElementById("lensExtra").addEventListener("input", function (e) {
+    if (e.target.id !== "calcRate" && e.target.id !== "calcUsd") return;
+    store.set("fxcalc", { rate: document.getElementById("calcRate").value, usd: document.getElementById("calcUsd").value });
+    document.getElementById("calcOut").innerHTML = fxCalcResult();
+  });
+
+  /* =====================================================================
+   * 관심 종목 (최대 5개, 브라우저 저장). 상태 설명만 — 사라/팔아라·목표가 같은 추천 문구는 넣지 않는다.
+   * ===================================================================== */
+  var STOCKS = DATA.stocks || [];
+  var STOCK_BY = {};
+  STOCKS.forEach(function (s) { STOCK_BY[s.id] = s; });
+  var WATCH_MAX = 5;
+  function loadWatch() {
+    var w = store.get("watch", []);
+    return Array.isArray(w) ? w.filter(function (id, i) { return STOCK_BY[id] && w.indexOf(id) === i; }).slice(0, WATCH_MAX) : [];
+  }
+  var watch = loadWatch();
+  function stockPrice(s) { return s.currency === "USD" ? "$" + num(s.value, 2) : num(s.value, 0) + "원"; }
+  function stockState(s) {
+    var st = s.stats || {}, parts = [];
+    parts.push((s.market === "us" ? "간밤 " : "오늘 ") + (Math.abs(s.changePct) < 0.005 ? "그대로예요" : num(Math.abs(s.changePct), 2) + "% " + (s.changePct > 0 ? "올랐어요" : "내렸어요")));
+    if (st.pos1y != null) parts.push(posPlain(st.pos1y));
+    if (st.vsMa200 != null) parts.push("최근 평균 가격(200일)보다 " + num(Math.abs(st.vsMa200), 1) + "% " + (st.vsMa200 >= 0 ? "높아요" : "낮아요"));
+    if (st.ddFromHigh != null) parts.push(ddPlain(st.ddFromHigh));
+    return parts.join(" · ");
+  }
+  function renderWatch() {
+    var body = document.getElementById("watchBody");
+    if (!STOCKS.length) { body.innerHTML = '<p class="muted">종목 데이터를 받지 못했어요.</p>'; return; }
+    var html = "";
+    if (!watch.length) html += '<p class="muted">아래에서 종목을 골라 최대 ' + WATCH_MAX + "개까지 추가할 수 있어요. 이 브라우저에만 저장돼요.</p>";
+    watch.forEach(function (id) {
+      var s = STOCK_BY[id];
+      html += '<div class="w-row"><div class="w-top"><span class="w-name">' + esc(s.name) + ' <span class="c">' + (s.market === "us" ? "미국" : "한국") + "</span></span>" +
+        '<span class="w-price">' + stockPrice(s) + ' <span class="' + dir(s.changePct) + '">' + pctText(s.changePct) + "</span></span>" +
+        '<button type="button" class="w-del" data-del="' + esc(id) + '" aria-label="' + esc(s.name) + ' 빼기">빼기</button></div>' +
+        '<div class="w-state">' + esc(stockState(s)) + ' <span class="muted">(' + esc(s.asOf) + " 기준)</span></div></div>";
+    });
+    var left = STOCKS.filter(function (s) { return watch.indexOf(s.id) < 0; });
+    var full = watch.length >= WATCH_MAX;
+    html += '<div class="w-add"><label for="watchSel" class="sr">추가할 종목</label><select id="watchSel"' + (full ? " disabled" : "") + ">" +
+      '<option value="">' + (full ? "최대 " + WATCH_MAX + "개까지예요" : "종목 추가…") + "</option>" +
+      [["us", "미국 대형주"], ["kr", "한국 대형주"]].map(function (g) {
+        return '<optgroup label="' + g[1] + '">' + left.filter(function (s) { return s.market === g[0]; }).map(function (s) {
+          return '<option value="' + esc(s.id) + '">' + esc(s.name) + "</option>";
+        }).join("") + "</optgroup>";
+      }).join("") + "</select></div>" +
+      '<p class="muted">페이지를 갱신한 시점의 값이에요(실시간 아님). 종목의 상태만 설명하며 매수·매도 추천이 아니에요.</p>';
+    body.innerHTML = html;
+  }
+  document.getElementById("watchBody").addEventListener("change", function (e) {
+    if (e.target.id !== "watchSel" || !e.target.value || watch.length >= WATCH_MAX) return;
+    watch.push(e.target.value);
+    store.set("watch", watch);
+    renderWatch();
+    var sel = document.getElementById("watchSel");
+    if (sel) sel.focus();
+  });
+  document.getElementById("watchBody").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-del]");
+    if (!b) return;
+    watch = watch.filter(function (id) { return id !== b.dataset.del; });
+    store.set("watch", watch);
+    renderWatch();
+  });
+
   render();
   renderLens();
   renderCal();
+  renderWatch();
 })();
 </script>
 </body>
