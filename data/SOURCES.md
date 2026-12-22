@@ -1,0 +1,123 @@
+# 데이터 출처와 이용 조건
+
+공개·비영리 시험 운영 중이고, 나중에 수익화할 수 있다는 전제로 정리했다.
+**"가능"은 약관·정책 문구를 직접 읽고 확인한 것만** 적었다. 확인하지 못했거나 조건이 붙는 것은 그대로 적었다.
+확인일은 모두 2026-12-22이다. 화면 하단에는 `markets.json` 의 `sources` 목록으로 지표별 출처를 표시한다(fetch_data.py `build_sources`).
+
+## 요약표
+
+| 지표 | 출처 | 키 | 비영리 이용 | 상업적 이용 | 출처 표시 문구 | 상태 |
+|---|---|---|---|---|---|---|
+| 미국 국채 금리 10년·2년, 장단기 금리차 | 미국 재무부 Daily Treasury Par Yield Curve CSV | 없음 | 가능 | 가능(법률 근거, 아래 참고) | 미국 재무부(U.S. Department of the Treasury) | **1단계 적용** |
+| 미국 기준금리 목표 범위 | FRED (St. Louis Fed) DFEDTARU·DFEDTARL | 없음 | 가능 | **불가**(FRED 사전 서면 허락 필요) → 수익화 전 연준 이사회 원자료로 교체 | FRED, Federal Reserve Bank of St. Louis + 원자료 연준 이사회 | **1단계 적용**(비영리 한정) |
+| CPI·고용·PPI 발표일 | BLS 공식 발표 일정(수동 입력) | 없음 | 가능 | 가능 | 미국 노동통계국(BLS) | **1단계 적용** |
+| CPI·고용·PPI 발표 수치 | BLS 공개 API v1 | 없음 | 가능 | 가능(API 이용 조건 지킴) | BLS + 받은 시각 + 아래 면책 문구 | **1단계 적용** |
+| GDP·PCE 발표일 | BEA 발표일 JSON(자동) | 없음 | 가능 | 가능 | Source: U.S. Bureau of Economic Analysis | **1단계 적용** |
+| GDP·PCE 발표 수치 | BEA API | **필요** | — | — | — | 미적용(키 필요, 지금은 일정만) |
+| FOMC 일정 | 연준 이사회 FOMC 일정표(수동 입력) | 없음 | 가능 | 가능 | 연준 이사회(Federal Reserve Board) | 적용 |
+| 한국 기준금리·금통위 일정 | 한국은행 기준금리 추이·보도자료(수동 입력) | 없음 | 가능(출처 표시) | 조건부(아래 참고) | 한국은행 | 적용(수동) |
+| 원/달러 등 환율 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 ECOS |
+| 코스피·코스닥 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 금융위원회 지수시세정보 |
+| 한국 관심 종목 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 금융위원회 주식시세정보 |
+| WTI | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 EIA |
+| 미국 지수·VIX·금·은·구리·달러인덱스·비트코인·아시아 지수·반도체 지수·미국 관심 종목 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처(비영리 시험용)** → 3단계 유료 공급사 검토 |
+| (참고) 원/달러 FRED DEXKOUS | FRED | 없음 | 가능 | 불가(FRED 약관) | — | 미적용: 주 1회 갱신이라 며칠씩 늦음(2026-12-22 확인 시 최신 2026-12-18). 보조로도 부적합 |
+| (삭제) 경제 일정 | ForexFactory 주간 JSON | 없음 | — | — | — | **1단계에서 삭제**(비공식, 예상치 포함) |
+| (꺼 둠) 한국 투자자별 수급 | 네이버 증권 모바일 API(비공식) | 없음 | — | — | — | 공개 사이트에서 꺼 둠(`KR_FLOW_ENABLED = False`) |
+
+"임시 출처"로 표시하는 지표는 화면 카드와 하단 출처 목록에 `임시 출처` 꼬리표가 붙는다(`markets[].src == "yahoo"`).
+
+## 출처별 근거
+
+### 미국 재무부 — Daily Treasury Par Yield Curve Rates
+- 데이터: `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{연도}/all?type=daily_treasury_yield_curve&field_tdr_date_value={연도}&page&_format=csv` (올해+작년, "2 Yr"·"10 Yr" 열)
+- 화면용 링크: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_par_yield_curve
+- 확인한 문서:
+  - https://www.usa.gov/government-copyright: 미국 정부 저작물(17 U.S.C. §105)은 미국 안에서 저작권 보호를 받지 않는다.
+  - https://home.treasury.gov/subfooter/site-policies-and-notices, https://home.treasury.gov/subfooter/privacy-policy: 둘 다 읽었지만 **재무부 사이트에는 데이터 재사용 조건 문구가 따로 없다.**
+- 판단: 상업적 이용은 정부 저작물 원칙(법률)에 따라 "가능"으로 본다. 재무부가 직접 밝힌 문구는 아니다. 재무부 이름·문장(紋章)을 보증처럼 쓰지 않는다.
+- 실패하면: Yahoo(^TNX, 2YY=F→^IRX)로 대신하고 그 카드에 "재무부 자료를 못 받아 임시로 대신"과 `임시 출처`를 표시한다.
+
+### FRED — DFEDTARU·DFEDTARL (미국 기준금리 목표 범위)
+- 약관: https://fred.stlouisfed.org/legal/
+- 확인한 문구:
+  - "FRED provides data and data services to the public for non-commercial, educational, and personal uses"
+  - "Except as expressly authorized in the FRED® Terms of Service, use the FRED® Services for any commercial use without the prior written consent of the Bank" (금지 사항)
+  - "please cite the source of the data and note that it was accessed via FRED"
+- 판단: 비영리 시험 운영에서는 "가능"이다. 상업적 이용은 "불가"이고 St. Louis Fed의 사전 서면 허락이 있어야 한다. 원자료는 연준 이사회 자료(공공 영역)다. 그래서 수익화 전에 연준 이사회 발표 자료(federalreserve.gov, 아래 정책 참고)로 직접 받도록 바꿔야 한다.
+- 표시: "FRED, Federal Reserve Bank of St. Louis (원자료: 연준 이사회)"
+
+### 연준 이사회 — FOMC 일정
+- 일정: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+- 정책: https://www.federalreserve.gov/disclaimer.htm
+- 확인한 문구:
+  - "Unless otherwise indicated, information on Board's website is in the public domain and may be copied and distributed without permission. Please cite to the Board as the source of the information."
+  - 이사회 문장·로고는 쓰지 않는다. "Federal Reserve" 이름을 연준 소속처럼 보이게 쓰지 않는다(18 U.S.C. §709).
+- 판단: 상업적 이용 가능, 출처 표시.
+
+### BLS — 발표 일정(CPI·고용보고서·PPI)과 발표 수치
+- 일정 페이지:
+  - https://www.bls.gov/schedule/news_release/cpi.htm
+  - https://www.bls.gov/schedule/news_release/empsit.htm
+  - https://www.bls.gov/schedule/news_release/ppi.htm
+- bls.gov 는 스크립트 접근을 막는다(403). 그래서 web.archive.org 의 2026-12-18~20 저장본으로 공식 표를 읽고 2026-12~2027-12 날짜를 `events_manual.json` 에 넣었다. 매년 말 다음 해 일정을 다시 옮겨야 한다.
+- 저작권: https://www.bls.gov/opub/copyright-information.htm (보관본으로 확인)
+  - "everything that we publish ... is in the public domain ... we do ask that you cite the Bureau of Labor Statistics as the source."
+- API 이용 조건: https://www.bls.gov/developers/termsOfService.htm (보관본으로 확인)
+  - API로 받은 자료는 받은 날짜(시각)를 밝힌다.
+  - "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov." 문구를 분명히 표시한다. 화면 하단에 그대로 넣었다.
+  - BLS 로고는 쓰지 않는다. 내용을 바꾸거나 잘못 전하면서 BLS를 출처로 내세우지 않는다.
+- 발표 수치: API v1(키 없음, 하루 25회)을 실행마다 1번 부른다(시리즈 5개 묶음). 지금 일정으로 하루 최대 7번이다.
+  - CPI: 계절조정 CUSR0000SA0으로 지난달 대비, 원계열 CUUR0000SA0으로 1년 전 대비.
+  - 고용: CES0000000001 일자리 증감(현재 수정치 기준), 실업률 LNS14000000.
+  - PPI: 최종수요 WPSFD4 지난달 대비.
+- 판단: 상업적 이용 가능, 출처·면책 문구 표시. **예상치(컨센서스)는 싣지 않는다.**
+
+### BEA — GDP·PCE 발표일
+- 데이터: https://apps.bea.gov/API/signup/release_dates.json (키 없음). "Gross Domestic Product", "Personal Income and Outlays" 를 쓴다.
+- 정책: https://www.bea.gov/help/faq/145
+  - "Unless stated otherwise, the information posted on the BEA web site is in the public domain and may be used or reproduced without specific permission. A citation such as "Source: U.S. Bureau of Economic Analysis" would be appreciated."
+  - BEA 로고는 링크 식별용 말고는 쓰지 않는다.
+- 판단: 상업적 이용 가능. 발표 수치는 BEA API 키가 필요해서 지금은 일정만 쓴다.
+
+### 한국은행 — 기준금리·금통위 일정
+- 기준금리 추이: https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643
+- 2027 금통위 일정: 보도자료 공보 2026-10-25호, `events_manual.json` `_sources.bok` 참고.
+- 저작권보호방침: https://www.bok.or.kr/portal/main/contents.do?menuNo=200228
+  - 「공공데이터법」 제19조에 따라 공표한 제공대상 공공데이터는 별도 절차 없이 자유롭게 이용할 수 있다.
+  - 목록에 없는 정보는 직접 링크만 된다. 그 밖의 방식은 사전 협의·승인이 필요하다.
+  - 이용할 때는 출처가 한국은행임을 반드시 밝힌다. 수정·가공하면 그 사실도 밝힌다.
+- 판단: 출처를 표시하면 비영리 이용은 가능하다. 기준금리 하나와 회의 날짜는 사실 정보라 위험이 낮다. 다만 홈페이지 게시 정보가 "제공대상 공공데이터 목록"에 들어 있는지는 확인하지 못했다. 그래서 상업적 이용은 **조건부**로 둔다. 2단계 ECOS(공공데이터 제공 API)로 바꾸면 해결된다.
+
+### Yahoo Finance (yfinance) — 임시 출처
+- 약관: https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html
+- 확인한 문구:
+  - "Unless otherwise expressly stated, you may not access or reuse the Services, or any portion thereof, for any commercial purpose."
+  - "Unless you have explicit written permission, you must not reproduce, modify, rent, lease, sell, trade, distribute, transmit, broadcast ... or exploit for any commercial purpose"
+  - 정해진 인터페이스 말고 다른 방법으로 접근하지 않는다. yfinance 는 비공식 라이브러리다.
+- 판단: 상업적 이용 **불가**. 비영리 공개 표시도 약관상 분명히 허용된 것이 아니어서 "조건부"로 둔다. 화면에 "임시 출처(비영리 시험용)"를 표시하고, 수익화 전에 모두 바꾼다.
+
+## 2단계(키 발급 후) — 아직 하지 않음
+
+주인이 키 등록을 미뤄서 코드는 손대지 않았다. 키는 GitHub Actions Secrets 에서만 읽는다(`DATA_GO_KR_KEY`, `ECOS_KEY`, `EIA_KEY`). 키 값은 코드·로그·커밋에 남기지 않는다.
+
+| 키 | 용도 | 발급 링크 | 이용 조건(확인한 것) |
+|---|---|---|---|
+| `DATA_GO_KR_KEY` | 코스피·코스닥(전 거래일 종가 기준), 한국 관심 종목 | 지수시세정보 https://www.data.go.kr/data/15094807/openapi.do · 주식시세정보 https://www.data.go.kr/data/15094808/openapi.do (로그인 후 "활용신청") | 두 API 페이지 모두 "이용허락범위: 공공저작물 : 출처표시 (제 1유형)". 제1유형은 출처 표시 시 상업적 이용 가능. 검색 요약에는 "제4유형"이라는 말이 있었으나 페이지를 직접 열어 보니 제1유형이었다 |
+| `ECOS_KEY` | 원/달러·원/엔·원/유로, 한국 기준금리 | https://ecos.bok.or.kr/api/#/AuthKeyApply | 2단계 때 약관 확인 |
+| `EIA_KEY` | WTI 원유 가격 | https://www.eia.gov/opendata/register.php | 2단계 때 약관 확인 |
+
+## 3단계 — 유료 데이터 공급사 비교(미국 지수·VIX·원자재·비트코인·아시아 지수·미국 종목 대체용)
+
+공식 가격표를 직접 열지 못한 값은 "확인 필요"로 남겼다. 계약 전 영업 문의로 확정해야 한다.
+
+| 공급사 | 공개 웹사이트 표시(Display) | 재배포 | 가격 | 지연 | 근거·메모 |
+|---|---|---|---|---|---|
+| Twelve Data | Business 요금제(Venture·Enterprise·Enterprise+)는 "showing the data to ... users of your app or website or the public" 허용(거래소 라이선스 조건 따름). 개인 요금제는 불가 | 중개·재판매·고객 접근은 별도 추가 계약(Add-on) | Venture 월 $149(연간 결제 시 월 $124)~월 $499, Enterprise 월 $1,099부터(공식 가격표). 거래소 추가 계약 가격은 확인 필요 | 미국 주식·외환·암호화폐 실시간, 유럽 일부 15분 지연 등 거래소별 | https://twelvedata.com/pricing-business (직접 확인). 미국 밖 거래소 상업 이용 조건, 공개 표시 때 출처 표시 의무는 검색 요약으로만 봤으니 계약 전 확인 |
+| Financial Modeling Prep (FMP) | 공식 가격표에 "Displaying or redistributing data sourced from FMP requires a specific Data Display and Licensing Agreement"(직접 확인). Enterprise 요금제가 "data display and redistribution" 용도 | 같은 계약 안에서 | 표시 계약 가격은 공식 페이지에 없음 → 영업 문의. 제3자 비교 사이트의 "월 $333부터"는 미확인 | 요금제별 | https://site.financialmodelingprep.com/pricing-plans?planType=commercial, https://site.financialmodelingprep.com/insights/platform/can-you-use-fmp-data-in-a-public-app-website-or-client-dashboard. 개인 요금제(월 $22~149, 제3자 정리)는 표시 불가 |
+| 코스콤(KRX 시장정보) | KRX 외부제공 권한 중 "웹사이트" 옵션(웹·앱으로 일반 대중에게 체결가 제공) | 정보이용계약 필요 | 이용료 확인 필요(코스콤 시장데이터 문의) | 실시간/지연 선택 | https://data.krx.co.kr/inc/datasale/Market%20Data%20Product%20Brochure.pdf. 한국 시세를 실시간이나 장중으로 보여주려면 필요하다. 전 거래일 종가는 2단계 공공데이터(제1유형)로 충분하다 |
+
+권장 순서는 이렇다.
+1. 수익화 전 2단계 공공데이터·ECOS·EIA로 한국 지수·종목·환율·유가를 바꾼다.
+2. FRED를 연준 이사회 원자료로 바꾼다.
+3. 남은 미국 지수·VIX·원자재·비트코인은 Twelve Data Business와 FMP 표시 계약 중 견적을 비교해 하나로 정한다. VIX(Cboe)·지수(S&P 등)는 지수 회사 라이선스가 따로 붙을 수 있으니 견적 때 꼭 물어본다.

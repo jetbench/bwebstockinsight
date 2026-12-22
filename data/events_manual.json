@@ -1,11 +1,24 @@
 {
- "_comment": "FF 주간 일정에 없는 한국·연간 이벤트. 공식 일정표에서 확인한 날짜만 넣는다. time 이 null 이면 시각 미정(종일). tz 는 time 의 기준 시간대.",
+ "_comment": "공식 일정표에서 확인한 날짜만 넣는다(BLS·연준 FOMC·한국은행 금통위). BEA(GDP·PCE)는 BEA 공식 JSON에서 자동으로 받는다. time 이 null 이면 시각 미정(종일). tz 는 time 의 기준 시간대. refMonth 는 BLS 발표의 대상 월(발표 수치를 붙일 때 사용).",
  "_sources": {
   "fomc": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (2026-12-22 확인, 2027 FOMC Meetings. 각 회의 둘째 날 14:00 ET 성명 발표가 관례)",
   "bok": "https://www.bok.or.kr/portal/bbs/B0000502/view.do?menuNo=201265&nttId=11066075 (한국은행 보도자료 공보 2026-10-25호, 2026-10-29, '2027년 금융통화위원회 정기회의 개최 및 의사록 공개 예정일정' PDF에서 통화정책방향 결정회의만)",
-  "bokRate": "https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643 (한국은행 '한국은행 기준금리 추이', 2026-12-22 확인)"
+  "bokRate": "https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643 (한국은행 '한국은행 기준금리 추이', 2026-12-22 확인)",
+  "bls": "https://www.bls.gov/schedule/news_release/cpi.htm · https://www.bls.gov/schedule/news_release/empsit.htm · https://www.bls.gov/schedule/news_release/ppi.htm (미국 노동통계국 공식 발표 일정, 2026-12-22 확인 — bls.gov 가 스크립트 접근을 막아 web.archive.org 의 2026-12-18~20 저장본으로 읽음. 발표 시각 08:30 ET)"
  },
  "events": [
+  {
+   "date": "2026-12-04",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 11월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2026-11"
+  },
   {
    "date": "2026-12-09",
    "time": "14:00",
@@ -16,6 +29,76 @@
    "source": "fomc",
    "sep": true,
    "kind": "fomc"
+  },
+  {
+   "date": "2026-12-10",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 11월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2026-11"
+  },
+  {
+   "date": "2026-12-15",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 11월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2026-11"
+  },
+  {
+   "date": "2027-01-08",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 12월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2026-12"
+  },
+  {
+   "date": "2027-01-13",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 12월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2026-12"
+  },
+  {
+   "date": "2027-01-14",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "한국은행 금통위 기준금리 결정",
+   "impact": "high",
+   "source": "bok",
+   "kind": "bok"
+  },
+  {
+   "date": "2027-01-14",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 12월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2026-12"
   },
   {
    "date": "2027-01-27",
@@ -29,6 +112,88 @@
    "kind": "fomc"
   },
   {
+   "date": "2027-02-05",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 1월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-01"
+  },
+  {
+   "date": "2027-02-11",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 1월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-01"
+  },
+  {
+   "date": "2027-02-12",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 1월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-01"
+  },
+  {
+   "date": "2027-02-25",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "한국은행 금통위 기준금리 결정",
+   "impact": "high",
+   "source": "bok",
+   "kind": "bok"
+  },
+  {
+   "date": "2027-03-05",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 2월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-02"
+  },
+  {
+   "date": "2027-03-10",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 2월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-02"
+  },
+  {
+   "date": "2027-03-12",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 2월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-02"
+  },
+  {
    "date": "2027-03-17",
    "time": "14:00",
    "tz": "America/New_York",
@@ -38,6 +203,52 @@
    "source": "fomc",
    "sep": true,
    "kind": "fomc"
+  },
+  {
+   "date": "2027-04-02",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 3월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-03"
+  },
+  {
+   "date": "2027-04-09",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "한국은행 금통위 기준금리 결정",
+   "impact": "high",
+   "source": "bok",
+   "kind": "bok"
+  },
+  {
+   "date": "2027-04-13",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 3월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-03"
+  },
+  {
+   "date": "2027-04-14",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 3월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-03"
   },
   {
    "date": "2027-04-28",
@@ -51,6 +262,64 @@
    "kind": "fomc"
   },
   {
+   "date": "2027-05-07",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 4월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-04"
+  },
+  {
+   "date": "2027-05-12",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 4월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-04"
+  },
+  {
+   "date": "2027-05-13",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 4월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-04"
+  },
+  {
+   "date": "2027-05-27",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "한국은행 금통위 기준금리 결정",
+   "impact": "high",
+   "source": "bok",
+   "kind": "bok"
+  },
+  {
+   "date": "2027-06-04",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 5월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-05"
+  },
+  {
    "date": "2027-06-09",
    "time": "14:00",
    "tz": "America/New_York",
@@ -60,6 +329,76 @@
    "source": "fomc",
    "sep": true,
    "kind": "fomc"
+  },
+  {
+   "date": "2027-06-10",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 5월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-05"
+  },
+  {
+   "date": "2027-06-11",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 5월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-05"
+  },
+  {
+   "date": "2027-07-02",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 6월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-06"
+  },
+  {
+   "date": "2027-07-14",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 6월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-06"
+  },
+  {
+   "date": "2027-07-15",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "한국은행 금통위 기준금리 결정",
+   "impact": "high",
+   "source": "bok",
+   "kind": "bok"
+  },
+  {
+   "date": "2027-07-15",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 6월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-06"
   },
   {
    "date": "2027-07-28",
@@ -73,6 +412,88 @@
    "kind": "fomc"
   },
   {
+   "date": "2027-08-06",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 7월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-07"
+  },
+  {
+   "date": "2027-08-10",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 7월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-07"
+  },
+  {
+   "date": "2027-08-11",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 7월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-07"
+  },
+  {
+   "date": "2027-08-26",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "한국은행 금통위 기준금리 결정",
+   "impact": "high",
+   "source": "bok",
+   "kind": "bok"
+  },
+  {
+   "date": "2027-09-03",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 8월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-08"
+  },
+  {
+   "date": "2027-09-10",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 8월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-08"
+  },
+  {
+   "date": "2027-09-14",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 8월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-08"
+  },
+  {
    "date": "2027-09-15",
    "time": "14:00",
    "tz": "America/New_York",
@@ -82,6 +503,52 @@
    "source": "fomc",
    "sep": true,
    "kind": "fomc"
+  },
+  {
+   "date": "2027-10-08",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 9월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-09"
+  },
+  {
+   "date": "2027-10-14",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 9월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-09"
+  },
+  {
+   "date": "2027-10-15",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "한국은행 금통위 기준금리 결정",
+   "impact": "high",
+   "source": "bok",
+   "kind": "bok"
+  },
+  {
+   "date": "2027-10-15",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 9월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-09"
   },
   {
    "date": "2027-10-27",
@@ -95,6 +562,42 @@
    "kind": "fomc"
   },
   {
+   "date": "2027-11-05",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 10월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-10"
+  },
+  {
+   "date": "2027-11-10",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 10월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-10"
+  },
+  {
+   "date": "2027-11-12",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 10월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-10"
+  },
+  {
    "date": "2027-11-17",
    "time": "14:00",
    "tz": "America/New_York",
@@ -106,76 +609,6 @@
    "kind": "fomc"
   },
   {
-   "date": "2027-01-14",
-   "time": null,
-   "tz": "Asia/Seoul",
-   "country": "한국",
-   "title": "한국은행 금통위 기준금리 결정",
-   "impact": "high",
-   "source": "bok",
-   "kind": "bok"
-  },
-  {
-   "date": "2027-02-25",
-   "time": null,
-   "tz": "Asia/Seoul",
-   "country": "한국",
-   "title": "한국은행 금통위 기준금리 결정",
-   "impact": "high",
-   "source": "bok",
-   "kind": "bok"
-  },
-  {
-   "date": "2027-04-09",
-   "time": null,
-   "tz": "Asia/Seoul",
-   "country": "한국",
-   "title": "한국은행 금통위 기준금리 결정",
-   "impact": "high",
-   "source": "bok",
-   "kind": "bok"
-  },
-  {
-   "date": "2027-05-27",
-   "time": null,
-   "tz": "Asia/Seoul",
-   "country": "한국",
-   "title": "한국은행 금통위 기준금리 결정",
-   "impact": "high",
-   "source": "bok",
-   "kind": "bok"
-  },
-  {
-   "date": "2027-07-15",
-   "time": null,
-   "tz": "Asia/Seoul",
-   "country": "한국",
-   "title": "한국은행 금통위 기준금리 결정",
-   "impact": "high",
-   "source": "bok",
-   "kind": "bok"
-  },
-  {
-   "date": "2027-08-26",
-   "time": null,
-   "tz": "Asia/Seoul",
-   "country": "한국",
-   "title": "한국은행 금통위 기준금리 결정",
-   "impact": "high",
-   "source": "bok",
-   "kind": "bok"
-  },
-  {
-   "date": "2027-10-15",
-   "time": null,
-   "tz": "Asia/Seoul",
-   "country": "한국",
-   "title": "한국은행 금통위 기준금리 결정",
-   "impact": "high",
-   "source": "bok",
-   "kind": "bok"
-  },
-  {
    "date": "2027-11-25",
    "time": null,
    "tz": "Asia/Seoul",
@@ -184,6 +617,42 @@
    "impact": "high",
    "source": "bok",
    "kind": "bok"
+  },
+  {
+   "date": "2027-12-03",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "고용보고서(비농업고용·실업률) — 11월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_emp",
+   "key": true,
+   "refMonth": "2027-11"
+  },
+  {
+   "date": "2027-12-10",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "소비자물가지수(CPI) — 11월분",
+   "impact": "high",
+   "source": "bls",
+   "kind": "bls_cpi",
+   "key": true,
+   "refMonth": "2027-11"
+  },
+  {
+   "date": "2027-12-15",
+   "time": "08:30",
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "생산자물가지수(PPI) — 11월분",
+   "impact": "medium",
+   "source": "bls",
+   "kind": "bls_ppi",
+   "key": false,
+   "refMonth": "2027-11"
   }
  ],
  "koreaBaseRate": {

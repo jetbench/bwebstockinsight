@@ -282,6 +282,14 @@
   .meets li .md { font-weight: 600; min-width: 150px; }
   .meets li.past { opacity: .5; }
   footer { color: var(--sub); font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.6; }
+  footer .srcs { list-style: none; margin: 8px auto 0; padding: 0; max-width: 560px; text-align: left; }
+  footer .srcs li { padding: 3px 0; border-top: 1px dashed var(--line); }
+  footer .srcs a { color: inherit; }
+  footer .srcs .w { font-weight: 700; color: var(--text); }
+  .tmp-src { display: inline-block; font-size: 10.5px; font-weight: 700; line-height: 1.5; padding: 0 5px; border-radius: 4px;
+    border: 1px dashed var(--sub); color: var(--sub); margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+  .why-line { margin-top: 6px; }
+  .cal-src { font-size: 12px; color: var(--sub); margin-top: 8px; }
   .empty { color: var(--sub); text-align: center; padding: 30px 0; display: none; }
   @media (max-width: 380px) {
     .card .spark { width: 96px; }
@@ -339,7 +347,7 @@
   </section>
 
   <section class="panel" id="watch" aria-label="관심 종목">
-    <div class="sec-head"><h2>관심 종목 <span class="muted" style="font-weight:400">최대 5개</span></h2></div>
+    <div class="sec-head"><h2>관심 종목 <span class="muted" style="font-weight:400">최대 5개</span> <span class="tmp-src" title="공식 출처로 바꾸기 전 임시로 쓰는 출처예요(비영리 시험용)">임시 출처</span></h2></div>
     <div id="watchBody" style="margin-top:8px"></div>
   </section>
 
@@ -396,7 +404,10 @@
       vixScore: { calm: 1, normal: 0.3, alert: -0.5, fear: -1 },
       sunny: 0.5, cloudy: 0.0, rain: -0.5   // 점수 >= sunny 맑음, >= cloudy 구름, >= rain 비, 그 아래 폭풍
     },
-    krwAmount: 1000000                      // 환산 예시 금액(원)
+    krwAmount: 1000000,                     // 환산 예시 금액(원)
+    // "오늘 왜?" 한 줄: 데이터만으로 원인 힌트(단정 금지, 뉴스 사용 안 함)
+    // movePct: 코스피·S&P500·나스닥 중 이만큼(%) 넘게 움직인 지수만 설명. 나머지는 원인 후보가 '같은 방향으로' 이만큼 움직였을 때만 꼽음
+    why: { movePct: 1.0, soxPct: 1.0, nasdaqPct: 1.0, krwPct: 0.5, asiaPct: 0.7, rateBp: 7, vixPct: 10, oilPct: 3.0, maxCauses: 2 }
   };
 
   var DATA = JSON.parse(document.getElementById("markets-data").textContent);
@@ -706,7 +717,47 @@
   function sigMap(list) { var o = {}; list.forEach(function (s) { o[s.key] = s; }); return o; }
   function upDown(p) { return p == null ? "" : p > 0 ? "올랐어요" : p < 0 ? "내렸어요" : "그대로예요"; }
 
-  /* 관점별 결론: { kicker, head(쉬운 결론), action(그래서?), icon, iconLevel, lines[], extra } */
+  /* ---------- 오늘 왜? — 크게 움직인 지수 하나를 골라, 같은 시점·같은 방향으로 움직인 지표를 원인 후보로 ----------
+   * 데이터만 쓴다(뉴스 없음). 말끝은 항상 "~일 수 있어요". 시점이 앞뒤가 맞지 않는 지표는 후보에서 뺀다
+   * (예: 코스피 이후에 열린 미국장은 그날 코스피의 원인이 될 수 없음). */
+  function lastDate(m) { return m && m.dates && m.dates.length ? m.dates[m.dates.length - 1] : ""; }
+  function todayWhy() {
+    var R = RULES.why;
+    var targets = [["KS11", "코스피"], ["IXIC", "나스닥"], ["GSPC", "S&P500"]].map(function (t) { return { m: ok(t[0]), name: t[1] }; })
+      .filter(function (t) { return t.m && t.m.changePct != null && Math.abs(t.m.changePct) >= R.movePct; });
+    if (!targets.length) {
+      var any = ["KS11", "IXIC", "GSPC"].some(function (id) { return ok(id); });
+      return any ? "코스피·나스닥·S&P500 모두 " + R.movePct + "% 넘게 움직이지 않은 잔잔한 흐름이에요" : "";
+    }
+    targets.sort(function (a, b) { return Math.abs(b.m.changePct) - Math.abs(a.m.changePct); });
+    var t = targets[0], m = t.m, sign = m.changePct > 0 ? 1 : -1, d = lastDate(m), causes = [];
+    function add(weight, text) { causes.push({ w: weight, t: text }); }
+    function same(x, pct) { return x && x.changePct != null && x.changePct * sign >= pct; }
+    if (m.id === "KS11") {
+      var sox = ok("SOX"), nq = ok("IXIC"), fx = ok("USDKRW"), asia = [ok("N225"), ok("SSE")].filter(function (x) { return x && lastDate(x) === d; });
+      // 코스피보다 먼저 끝난 미국장만 원인 후보
+      if (same(sox, R.soxPct) && lastDate(sox) < d) add(Math.abs(sox.changePct) / R.soxPct, "간밤 미국 반도체 " + (sign > 0 ? "강세" : "약세"));
+      else if (same(nq, R.nasdaqPct) && lastDate(nq) < d) add(Math.abs(nq.changePct) / R.nasdaqPct, "간밤 미국 기술주 " + (sign > 0 ? "강세" : "약세"));
+      // 원/달러는 코스피와 반대 방향(원화 약세 = 원/달러 상승)
+      if (fx && fx.changePct != null && -fx.changePct * sign >= R.krwPct) add(Math.abs(fx.changePct) / R.krwPct, "원화 " + (sign > 0 ? "강세" : "약세"));
+      if (asia.length) {
+        var avg = asia.reduce(function (a, x) { return a + (x.changePct || 0); }, 0) / asia.length;
+        if (avg * sign >= R.asiaPct) add(Math.abs(avg) / R.asiaPct, "일본·중국 증시 동반 " + (sign > 0 ? "상승" : "하락"));
+      }
+    } else {
+      var sx = ok("SOX"), r10 = ok("US10Y"), vix = ok("VIX"), oil = ok("WTI");
+      if (same(sx, Math.max(R.soxPct, Math.abs(m.changePct))) && lastDate(sx) === d) add(Math.abs(sx.changePct) / R.soxPct, "반도체주 " + (sign > 0 ? "강세" : "약세"));
+      if (r10 && r10.change != null && lastDate(r10) === d && -r10.change * 100 * sign >= R.rateBp) add(Math.abs(r10.change * 100) / R.rateBp, "미국 금리 " + (sign > 0 ? "하락" : "상승"));
+      if (vix && vix.changePct != null && lastDate(vix) === d && -vix.changePct * sign >= R.vixPct) add(Math.abs(vix.changePct) / R.vixPct, sign > 0 ? "시장 불안 완화" : "시장 불안 확대");
+      if (oil && oil.changePct != null && sign < 0 && oil.changePct >= R.oilPct && lastDate(oil) === d) add(oil.changePct / R.oilPct, "유가 급등");
+    }
+    causes.sort(function (a, b) { return b.w - a.w; });
+    var head = t.name + " " + pctText(m.changePct) + " → ";
+    if (!causes.length) return head + "숫자만으로는 뚜렷한 원인이 보이지 않아요. 지표 밖의 소식 때문일 수 있어요";
+    return head + causes.slice(0, R.maxCauses).map(function (c) { return c.t; }).join("·") + " 영향일 수 있어요";
+  }
+
+  /* 관점별 결론: { kicker, head(쉬운 결론), action(그래서?), why(오늘 왜?), icon, iconLevel, lines[], extra } */
   var CONCLUDE = {
     busy: function (sigs) {
       var S = sigMap(sigs), w = weatherOf(sigs);
@@ -731,7 +782,7 @@
         return (e.key ? '<span class="keytag-s">꼭 볼 지표</span> ' : "") + esc(shortDate(e.date)) + (e.time ? " " + e.time : "") + " · " + esc(e.country) + " " + esc(e.title) +
           (whyOf(e) ? ' <span class="muted">— ' + esc(whyOf(e)) + "</span>" : "");
       }).join("<br>") : "";
-      return { kicker: "오늘의 시장 날씨", head: w.name + " — " + bits.join(", "), action: action,
+      return { kicker: "오늘의 시장 날씨", head: w.name + " — " + bits.join(", "), action: action, why: todayWhy(),
         icon: w.key, iconLevel: w.level, lines: lines, extra: extra };
     },
     abroad: function (sigs) {
@@ -826,6 +877,7 @@
       '<div class="verdict"><div class="icon ' + c.iconLevel + '">' + ICONS[c.icon] + "</div>" +
       '<div><div class="kicker">' + esc(c.kicker) + '</div><div class="head">' + esc(c.head) + "</div></div></div>" +
       '<div class="action"><b>' + esc(c.actionLabel || "그래서?") + "</b> " + esc(c.action) + "</div>" +
+      (c.why ? '<div class="action why-line"><b>오늘 왜?</b> ' + esc(c.why) + "</div>" : "") +
       (c.lines.length ? '<ul class="lines">' + c.lines.map(function (l) { return '<li><span class="k">' + l[0] + "</span><span>" + l[1] + "</span></li>"; }).join("") + "</ul>" : "") +
       (c.extra ? '<div class="extra">' + c.extra + "</div>" : "");
     var box = document.getElementById("sigs");
@@ -893,7 +945,7 @@
     [/PPI|생산자물가/, "기업이 받는 가격이에요. 소비자물가를 미리 보여줘요"],
     [/Non-Farm|비농업|ADP/, "미국 일자리 숫자예요. 경기와 금리 방향을 가늠하는 핵심 지표예요"],
     [/Unemployment|실업/, "일자리를 잃는 사람이 늘면 경기 둔화 신호로 봐요"],
-    [/GDP/, "나라 경제 성적표예요. 예상보다 낮으면 경기 걱정이 커져요"],
+    [/GDP/, "나라 경제 성적표예요. 낮게 나오면 경기 걱정이 커져요"],
     [/Retail Sales|소매판매/, "미국 소비 성적표예요. 미국 경제는 소비 비중이 커서 중요해요"],
     [/FOMC|Federal Funds|연준/, "미국 기준금리 결정이에요. 전 세계 주식·환율이 크게 움직일 수 있어요"],
     [/금통위/, "한국 기준금리 결정이에요. 대출금리와 환율에 영향을 줘요"],
@@ -953,8 +1005,6 @@
         byDay[d].forEach(function (e) {
           var nums = [];
           if (e.actual) nums.push("발표 <b>" + esc(e.actual) + "</b>");
-          if (e.forecast) nums.push("예상 " + esc(e.forecast));
-          if (e.previous) nums.push("지난번 " + esc(e.previous));
           var imp = e.impact === "high" ? '<span class="imp high">높음</span>' : e.impact === "medium" ? '<span class="imp medium">중간</span>' : "";
           html += '<div class="ev' + (isPast(e) ? " past" : "") + (e.impact === "holiday" ? " holiday" : "") + (e.key ? " key" : "") + '">' +
             '<span class="t">' + (e.time || "종일") + "</span>" +
@@ -970,10 +1020,13 @@
     if (fomc) nx.push("다음 FOMC " + shortDate(fomc.date) + (fomc.time ? " " + fomc.time : ""));
     if (bok) nx.push("다음 금통위 " + shortDate(bok.date));
     if (nx.length) html += '<div class="cal-next">' + nx.join(" · ") + "</div>";
+    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
     body.innerHTML = html;
   }
   document.getElementById("calMedBtn").addEventListener("click", function () { calMed = !calMed; store.set("calMed", calMed); renderCal(); });
   document.getElementById("calFoldBtn").addEventListener("click", function () { calOpen = !calOpen; store.set("calOpen", calOpen); renderCal(); });
+
+  function tmpTag(m) { return m && m.src === "yahoo" ? '<span class="tmp-src" title="공식 출처로 바꾸기 전 임시로 쓰는 출처예요(비영리 시험용)">임시 출처</span>' : ""; }
 
   /* ---------- 스파크라인 ---------- */
   function sparkline(m) {
@@ -1026,7 +1079,7 @@
     if (m.error || m.value == null) {
       return '<div class="name">' + esc(m.name) + "<small>" + esc(m.symbol) + "</small></div>" + ctl + descHTML(m) +
         '<div class="val">데이터를 받지 못했어요</div><div class="chg flat">—</div><div class="spark"></div>' +
-        '<div class="meta"><span>' + esc(m.groupName) + "</span><span></span></div>";
+        '<div class="meta"><span>' + esc(m.groupName) + tmpTag(m) + "</span><span></span></div>";
     }
     var mc = monthChange(m);
     var u = m.unit === "pt" ? "" : m.unit;
@@ -1034,7 +1087,7 @@
       '<div class="val">' + num(m.value, decimals(m)) + (u ? '<span class="unit">' + esc(u) + "</span>" : "") + "</div>" +
       '<div class="chg ' + dir(m.change) + '">' + changeText(m) + "</div>" +
       '<div class="spark">' + sparkline(m) + "</div>" +
-      '<div class="meta"><span>' + esc(m.asOf || "") + (m.note ? " · " + esc(m.note) : "") + "</span>" +
+      '<div class="meta"><span>' + esc(m.asOf || "") + (m.note ? " · " + esc(m.note) : "") + tmpTag(m) + "</span>" +
       (mc ? '<span class="' + mc.d + '">' + mc.text + "</span>" : "<span></span>") + "</div>";
   }
 
@@ -1294,10 +1347,16 @@
   renderFresh();
   setInterval(renderFresh, 60e3);
   var fails = MARKETS.filter(function (m) { return m.error; }).map(function (m) { return m.name; });
+  var srcs = DATA.sources || [];
   document.getElementById("footer").innerHTML =
     "<b>규칙 기반 자동 판단이며 투자 권유가 아닙니다.</b> 현재 상태 점검용입니다." +
-    "<br>데이터: " + esc(DATA.source || "") + " · 갱신 " + esc(DATA.generatedAt || "") + " · 지연된 시세, 1년 범위는 종가 기준" +
-    (fails.length ? "<br>받지 못한 지표: " + esc(fails.join(", ")) : "");
+    "<br>갱신 " + esc(DATA.generatedAt || "") + " · 지연된 시세, 1년 범위는 종가 기준" +
+    (fails.length ? "<br>받지 못한 지표: " + esc(fails.join(", ")) : "") +
+    (srcs.length ? '<ul class="srcs" aria-label="지표별 출처">' + srcs.map(function (x) {
+      return '<li><span class="w">' + esc(x.what) + "</span> — 출처: " +
+        (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + "</a>" : esc(x.name)) +
+        (x.temp ? '<span class="tmp-src">임시 출처</span>' : "") + (x.note ? '<br><span class="muted">' + esc(x.note) + "</span>" : "") + "</li>";
+    }).join("") + "</ul>" : "<br>데이터: " + esc(DATA.source || ""));
 
   /* =====================================================================
    * 관점별 추가 패널: 미국 주식 → 환차손 계산기 / 한국 주식 → 투자자별 수급·오른/내린 종목 수

@@ -1,9 +1,12 @@
 """시장 지표(1년 일봉)와 경제 일정을 받아 data/markets.json 을 만든다.
 
-- 지표: yfinance 1년 일봉 -> 현재값/전일대비 + 이동평균·52주 범위·수익률·변동성 통계,
-  스파크라인용 최근 1개월 종가. 실패한 심볼은 error 필드를 채워 남긴다.
-- 일정: ForexFactory 주간 일정(JSON, 미국 동부 시각 -> KST) + data/events_manual.json.
-  받기 실패 시 calendar.error 를 채우고 나머지는 정상 진행.
+- 미국 국채 금리(10년·2년, 금리차): 미국 재무부 Daily Treasury Par Yield Curve CSV(공식, 키 없음).
+  실패하면 Yahoo 로 대신하고 그 지표에 임시 출처(src="yahoo")를 남긴다.
+- 나머지 지표: yfinance 1년 일봉(임시 출처, 비영리 시험용) -> 현재값/전일대비 + 이동평균·52주 범위·
+  수익률·변동성 통계, 스파크라인용 최근 1개월 종가. 실패한 심볼은 error 필드를 채워 남긴다.
+- 일정: 공식 발표 일정만. BEA 발표일 JSON(GDP·PCE, 자동) + data/events_manual.json(BLS·FOMC·금통위,
+  공식 일정표에서 옮김). 발표된 실제 수치는 BLS 공개 API v1(키 없음)에서만. 예상치는 쓰지 않는다.
+- 각 출처는 data/SOURCES.md 에 이용 조건과 함께 정리. 화면 하단 출처 표시는 sources 목록으로 만든다.
 """
 from __future__ import annotations
 
@@ -11,7 +14,6 @@ import argparse
 import json
 import os
 import math
-import re
 import statistics
 import sys
 import urllib.request
@@ -165,20 +167,39 @@ def error_record(id_, symbols, name, group, unit, err):
 
 def fetch_markets():
     records, full = [], {}
+    try:
+        tsy, tsy_err = fetch_treasury(), None
+        print(f"  재무부 금리: " + ", ".join(f"{k} {v[1][-1]} ({v[0][-1]})" for k, v in tsy.items()))
+    except Exception as e:  # noqa: BLE001
+        tsy, tsy_err = {}, str(e)
+        print(f"  재무부 금리 실패 -> Yahoo 로 대신: {e}")
     for id_, cands, name, group, unit, mult in SYMBOLS:
+        if id_ in tsy:
+            dates, vals = tsy[id_]
+            rec = build_record(id_, TREASURY_COLS[id_][1], name, group, unit, dates, vals, "미국 재무부")
+            rec["src"] = "treasury"
+            records.append(rec)
+            full[id_] = (dates, vals)
+            continue
         last_err = None
         for i, sym in enumerate(cands):
             try:
                 dates, vals = fetch_one(sym, mult)
                 note = f"{cands[0]} 대신 {sym} 사용" if i > 0 else None
-                records.append(build_record(id_, sym, name, group, unit, dates, vals, note))
+                if id_ in TREASURY_COLS:
+                    note = "재무부 자료를 못 받아 임시로 대신" + (f" ({sym})" if i > 0 else "")
+                rec = build_record(id_, sym, name, group, unit, dates, vals, note)
+                rec["src"] = "yahoo"
+                records.append(rec)
                 full[id_] = (dates, vals)
                 print(f"  OK   {sym:10s} {name} = {vals[-1]} ({len(vals)}일)")
                 break
             except Exception as e:  # noqa: BLE001
                 last_err = f"{sym}: {e}"
         else:
-            records.append(error_record(id_, cands, name, group, unit, last_err))
+            rec = error_record(id_, cands, name, group, unit, last_err)
+            rec["src"] = "yahoo"
+            records.append(rec)
             print(f"  FAIL {cands[0]:10s} {name} -> {last_err}")
 
     # 장단기 금리차(10년-2년): 공통 날짜 기준 1년 계산
@@ -194,138 +215,174 @@ def fetch_markets():
                 vals.append(round(v - m2[d], 4))
         if len(vals) < 2:
             raise RuntimeError("공통 날짜 부족")
+        both_tsy = by_id["US10Y"].get("src") == by_id["US2Y"].get("src") == "treasury"
         sp = build_record("SPREAD", f"{by_id['US10Y']['symbol']} - {by_id['US2Y']['symbol']}",
                           "장단기 금리차(10Y-2Y)", "rate", "%p", dates, vals,
-                          "계산값" + (" (2년물 대신 13주물 ^IRX)" if by_id["US2Y"]["symbol"] == "^IRX" else ""))
+                          ("미국 재무부 · 계산값" if both_tsy else "계산값") +
+                          (" (2년물 대신 13주물 ^IRX)" if by_id["US2Y"]["symbol"] == "^IRX" else ""))
         sp["changePct"] = None
+        sp["src"] = "treasury" if both_tsy else "yahoo"
     except Exception as e:  # noqa: BLE001
-        sp = error_record("SPREAD", ["^TNX - 2Y"], "장단기 금리차(10Y-2Y)", "rate", "%p", str(e))
+        sp = error_record("SPREAD", ["10Y - 2Y"], "장단기 금리차(10Y-2Y)", "rate", "%p", str(e))
+        sp["src"] = "treasury"
     idx = next(i for i, r in enumerate(records) if r["id"] == "US2Y")
     records.insert(idx + 1, sp)
-    return records
+    return records, tsy_err
 
 
-# ---------------------------------------------------------------- 경제 일정
-FF_URLS = [
-    "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
-    "https://nfs.faireconomy.media/ff_calendar_nextweek.json",  # 없으면(404) 조용히 건너뜀
-]
-# ForexFactory 통화 코드 -> 표시 국가. 여기에 없는 통화(CAD/AUD/NZD/CHF 등)는 제외.
-FF_COUNTRY = {"USD": "미국", "EUR": "유로", "JPY": "일본", "CNY": "중국", "GBP": "영국", "KRW": "한국"}
-FF_IMPACT = {"High": "high", "Medium": "medium", "Low": "low", "Holiday": "holiday"}
-
-# 이벤트 이름 한국어 번역(정확히 일치 우선, 이후 접두어 규칙)
-TITLE_KO = {
-    "CPI": "소비자물가지수(CPI)", "Core CPI": "근원 소비자물가지수(CPI)",
-    "PPI": "생산자물가지수(PPI)", "Core PPI": "근원 생산자물가지수(PPI)",
-    "Core PCE Price Index": "근원 PCE 물가지수", "PCE Price Index": "PCE 물가지수",
-    "Non-Farm Employment Change": "비농업고용", "ADP Non-Farm Employment Change": "ADP 민간고용",
-    "Unemployment Rate": "실업률", "Unemployment Claims": "신규 실업수당청구",
-    "Average Hourly Earnings": "평균 시간당 임금", "JOLTS Job Openings": "JOLTS 구인건수",
-    "Retail Sales": "소매판매", "Core Retail Sales": "근원 소매판매",
-    "GDP": "GDP", "Advance GDP": "GDP 속보치", "Prelim GDP": "GDP 잠정치", "Final GDP": "GDP 확정치",
-    "GDP Price Index": "GDP 물가지수", "Final GDP Price Index": "GDP 물가지수 확정치",
-    "Federal Funds Rate": "FOMC 금리결정", "FOMC Statement": "FOMC 성명",
-    "FOMC Press Conference": "FOMC 기자회견", "FOMC Meeting Minutes": "FOMC 의사록",
-    "FOMC Economic Projections": "FOMC 경제전망",
-    "BOJ Policy Rate": "일본은행 금리결정", "BOJ Press Conference": "일본은행 기자회견",
-    "BOJ Gov Ueda Speaks": "우에다 일본은행 총재 발언", "Monetary Policy Statement": "통화정책 성명",
-    "Main Refinancing Rate": "ECB 금리결정", "ECB Press Conference": "ECB 기자회견",
-    "ECB President Lagarde Speaks": "라가르드 ECB 총재 발언",
-    "Official Bank Rate": "영란은행 금리결정",
-    "ISM Manufacturing PMI": "ISM 제조업 PMI", "ISM Services PMI": "ISM 서비스업 PMI",
-    "Manufacturing PMI": "제조업 PMI", "Services PMI": "서비스업 PMI",
-    "Caixin Manufacturing PMI": "차이신 제조업 PMI", "Caixin Services PMI": "차이신 서비스업 PMI",
-    "CB Consumer Confidence": "컨퍼런스보드 소비자신뢰지수",
-    "UoM Consumer Sentiment": "미시간대 소비자심리", "UoM Inflation Expectations": "미시간대 기대인플레이션",
-    "Durable Goods Orders": "내구재 주문", "Core Durable Goods Orders": "근원 내구재 주문",
-    "Industrial Production": "산업생산", "Trade Balance": "무역수지",
-    "Building Permits": "건축허가", "Housing Starts": "주택착공",
-    "Existing Home Sales": "기존주택 판매", "New Home Sales": "신규주택 판매",
-    "Pending Home Sales": "주택 매매 계약", "Crude Oil Inventories": "원유 재고",
-    "Tokyo Core CPI": "도쿄 근원 소비자물가", "National Core CPI": "일본 근원 소비자물가",
-    "Empire State Manufacturing Index": "뉴욕주 제조업지수",
-    "Philly Fed Manufacturing Index": "필라델피아 연은 제조업지수",
-    "1-y Loan Prime Rate": "1년 대출우대금리(LPR)", "5-y Loan Prime Rate": "5년 대출우대금리(LPR)",
-    "Bank Holiday": "휴일", "Christmas Day": "크리스마스 휴일", "Boxing Day": "박싱데이 휴일",
-    "New Year's Day": "신정 휴일",
-}
-TITLE_PREFIX = [
-    ("Fed Chair ", "연준 의장 "), ("German ", "독일 "), ("French ", "프랑스 "), ("Italian ", "이탈리아 "),
-    ("Spanish ", "스페인 "), ("Flash ", "예비 "), ("Prelim ", "잠정 "), ("Final ", "확정 "),
-    ("Revised ", "수정 "), ("Core ", "근원 "),
-]
-SUFFIX_KO = {"m/m": "지난달 대비", "y/y": "1년 전 대비", "q/q": "지난 분기 대비", "q/y": "1년 전 같은 분기 대비"}
+# ---------------------------------------------------------------- 공통 HTTP
+UA = "BWebStockInsight/1.0 (+https://github.com/jetbench/bwebstockinsight)"  # 브라우저 흉내 UA를 막는 공식 사이트가 있어 정직한 이름 사용
 
 
-def translate_title(title: str) -> str:
-    t = title.strip()
-    suffix = ""
-    m = re.search(r"\s+([mqy]/[mqy])$", t)
-    if m:
-        suffix = f" ({SUFFIX_KO.get(m.group(1), m.group(1))})"
-        t = t[: m.start()]
-
-    def tr(s):
-        if s in TITLE_KO:
-            return TITLE_KO[s]
-        m2 = re.match(r"(?:Fed Chair|FOMC Member|Fed Governor) (\w+) Speaks$", s)
-        if m2:
-            return f"연준 {m2.group(1)} 발언"
-        for en, ko in TITLE_PREFIX:
-            if s.startswith(en) and len(s) > len(en):
-                rest = tr(s[len(en):])
-                if rest is not None:
-                    return ko + rest
-        return None
-
-    ko = tr(t)
-    return (ko + suffix) if ko else title
-
-
-KEY_INDICATOR = re.compile(r"\b(CPI|PCE Price Index|Non-Farm Employment Change|GDP)\b")
-
-
-def is_key_indicator(title: str) -> bool:
-    """꼭 볼 지표: 미국 소비자물가(CPI), PCE 물가, 비농업고용, GDP(물가지수 제외). ADP는 제외."""
-    if title.startswith("ADP") or "GDP Price Index" in title:
-        return False
-    return bool(KEY_INDICATOR.search(title))
-
-
-def _get_json(url, timeout=20):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (BWebStockInsight)"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
-
-
-def fetch_ff():
-    events, errors, ok = [], [], 0
-    for url in FF_URLS:
+def _get(url, timeout=30, data=None, headers=None, tries=3):
+    last = None
+    for _ in range(tries):
         try:
-            data = _get_json(url)
-            ok += 1
+            h = {"User-Agent": UA}
+            h.update(headers or {})
+            req = urllib.request.Request(url, data=data, headers=h)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read().decode("utf-8-sig")
         except Exception as e:  # noqa: BLE001
-            errors.append(f"{url.rsplit('/', 1)[-1]}: {e}")
-            continue
-        for x in data:
-            country = FF_COUNTRY.get(x.get("country"))
-            impact = FF_IMPACT.get(x.get("impact"), "low")
-            if not country or impact == "low":
+            last = e
+    raise RuntimeError(str(last))
+
+
+def _get_json(url, timeout=30):
+    return json.loads(_get(url, timeout=timeout))
+
+
+# ---------------------------------------------------------------- 미국 국채 금리 (재무부 공식)
+TREASURY_CSV = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+                "{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv")
+TREASURY_PAGE = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_par_yield_curve"
+# id -> (재무부 CSV 열 이름, 화면 심볼)
+TREASURY_COLS = {"US10Y": ("10 Yr", "UST 10Y"), "US2Y": ("2 Yr", "UST 2Y")}
+
+
+def fetch_treasury():
+    """Daily Treasury Par Yield Curve Rates: 올해+작년 CSV -> {id: (dates, vals)} (최근 1년 약 252영업일)."""
+    year = datetime.now(KST).year
+    rows = {}
+    for y in (year - 1, year):
+        text = _get(TREASURY_CSV.format(y=y))
+        lines = text.strip().splitlines()
+        head = [h.strip().strip('"') for h in lines[0].split(",")]
+        for line in lines[1:]:
+            parts = [p.strip().strip('"') for p in line.split(",")]
+            if len(parts) != len(head):
                 continue
-            dt = datetime.fromisoformat(x["date"]).astimezone(KST)
-            # 휴일은 시각이 의미 없는 자리표시값 -> 원래(현지) 날짜의 종일 일정으로
-            is_holiday = impact == "holiday"
-            events.append({
-                "date": x["date"][:10] if is_holiday else dt.strftime("%Y-%m-%d"),
-                "time": None if is_holiday else dt.strftime("%H:%M"),
-                "country": country, "title": translate_title(x.get("title", "")),
-                "titleEn": x.get("title", ""), "impact": impact,
-                "forecast": x.get("forecast") or None, "previous": x.get("previous") or None,
-                "actual": x.get("actual") or None, "source": "ForexFactory",
-                "key": country == "미국" and is_key_indicator(x.get("title", "")),
+            d = datetime.strptime(parts[0], "%m/%d/%Y").strftime("%Y-%m-%d")
+            rows[d] = dict(zip(head, parts))
+    out = {}
+    for id_, (col, _sym) in TREASURY_COLS.items():
+        dates, vals = [], []
+        for d in sorted(rows):
+            v = rows[d].get(col, "")
+            if v not in ("", "N/A"):
+                dates.append(d)
+                vals.append(float(v))
+        dates, vals = dates[-252:], vals[-252:]
+        if len(vals) < 2:
+            raise RuntimeError(f"재무부 {col} 값 부족")
+        out[id_] = (dates, vals)
+    return out
+
+
+# ---------------------------------------------------------------- 경제 일정 (공식 발표 일정)
+# BEA(미국 경제분석국): 공식 발표일 JSON(키 없음). GDP·개인소득지출(PCE 물가 포함)만 사용.
+BEA_RELEASES = "https://apps.bea.gov/API/signup/release_dates.json"
+BEA_PAGE = "https://www.bea.gov/news/schedule"
+BEA_PICK = {
+    "Gross Domestic Product": ("bea_gdp", "GDP(국내총생산)", True),
+    "Personal Income and Outlays": ("bea_pce", "PCE 물가지수(개인소득·지출)", True),
+}
+# BLS(미국 노동통계국) 공개 API v1(키 없음): 발표된 수치(실제값)만. 예상치(컨센서스)는 쓰지 않는다.
+BLS_API = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+BLS_SERIES = {
+    "cpi_sa": "CUSR0000SA0",     # 소비자물가(계절조정) -> 지난달 대비
+    "cpi_nsa": "CUUR0000SA0",    # 소비자물가(원계열) -> 1년 전 대비
+    "payroll": "CES0000000001",  # 비농업 일자리 수(천 명, 계절조정)
+    "unemp": "LNS14000000",      # 실업률(%)
+    "ppi_sa": "WPSFD4",          # 생산자물가 최종수요(계절조정) -> 지난달 대비
+}
+
+
+BLS_PAGES = {
+    "bls_cpi": "https://www.bls.gov/schedule/news_release/cpi.htm",
+    "bls_emp": "https://www.bls.gov/schedule/news_release/empsit.htm",
+    "bls_ppi": "https://www.bls.gov/schedule/news_release/ppi.htm",
+}
+
+
+def fetch_bea_events():
+    data = _get_json(BEA_RELEASES)
+    out, seen = [], set()
+    for name, (kind, title, key) in BEA_PICK.items():
+        for iso in (data.get(name) or {}).get("release_dates", []):
+            k = datetime.fromisoformat(iso).astimezone(KST)
+            sig = (kind, k.isoformat())
+            if sig in seen:
+                continue
+            seen.add(sig)
+            out.append({
+                "date": k.strftime("%Y-%m-%d"), "time": k.strftime("%H:%M"), "country": "미국",
+                "title": title, "titleEn": name, "impact": "high", "actual": None,
+                "key": key, "kind": kind, "sep": False, "localDate": iso[:10], "source": BEA_PAGE,
             })
-    return events, errors, ok
+    return out
+
+
+def _bls_values():
+    year = datetime.now(KST).year
+    body = json.dumps({"seriesid": list(BLS_SERIES.values()),
+                       "startyear": str(year - 1), "endyear": str(year)}).encode()
+    res = json.loads(_get(BLS_API, data=body, headers={"Content-Type": "application/json"}))
+    if res.get("status") != "REQUEST_SUCCEEDED":
+        raise RuntimeError(f"BLS API: {res.get('status')} {res.get('message')}")
+    by_id = {}
+    for s in res["Results"]["series"]:
+        vals = {}
+        for x in s.get("data", []):
+            if x.get("period", "").startswith("M") and x["period"] != "M13" and x.get("value") not in ("-", ""):
+                vals[f"{x['year']}-{x['period'][1:]}"] = float(x["value"])
+        by_id[s["seriesID"]] = vals
+    return {k: by_id.get(v, {}) for k, v in BLS_SERIES.items()}
+
+
+def _prev_month(ym, n=1):
+    y, m = int(ym[:4]), int(ym[5:]) - n
+    while m <= 0:
+        y, m = y - 1, m + 12
+    return f"{y}-{m:02d}"
+
+
+def _pct(cur, base):
+    return None if cur is None or not base else (cur / base - 1) * 100
+
+
+def _signed(v, d=1):
+    return f"{'+' if v > 0 else ''}{v:.{d}f}"
+
+
+def bls_actual(kind, ref, v):
+    """발표된 실제 수치를 쉬운 문장으로. 값이 아직 없으면 None."""
+    if kind == "bls_cpi":
+        mm = _pct(v["cpi_sa"].get(ref), v["cpi_sa"].get(_prev_month(ref)))
+        yy = _pct(v["cpi_nsa"].get(ref), v["cpi_nsa"].get(_prev_month(ref, 12)))
+        if mm is None:
+            return None
+        return f"지난달 대비 {_signed(mm)}%" + (f" · 1년 전 대비 {_signed(yy)}%" if yy is not None else "")
+    if kind == "bls_emp":
+        cur, prev, ur = v["payroll"].get(ref), v["payroll"].get(_prev_month(ref)), v["unemp"].get(ref)
+        if cur is None or prev is None:
+            return None
+        return f"일자리 {_signed((cur - prev) / 10, 1)}만 개 · 실업률 {ur:.1f}%" if ur is not None else \
+            f"일자리 {_signed((cur - prev) / 10, 1)}만 개"
+    if kind == "bls_ppi":
+        mm = _pct(v["ppi_sa"].get(ref), v["ppi_sa"].get(_prev_month(ref)))
+        return None if mm is None else f"지난달 대비 {_signed(mm)}%"
+    return None
 
 
 def load_manual():
@@ -339,12 +396,13 @@ def load_manual():
             local = datetime.fromisoformat(f"{d}T{t}").replace(tzinfo=ZoneInfo(tz))
             k = local.astimezone(KST)
             d, t = k.strftime("%Y-%m-%d"), k.strftime("%H:%M")
+        src = raw.get("_sources", {}).get(e.get("source"), e.get("source", "manual"))
         out.append({
             "date": d, "time": t, "country": e["country"], "title": e["title"], "titleEn": "",
-            "impact": e.get("impact", "high"), "forecast": None, "previous": None, "actual": None,
+            "impact": e.get("impact", "high"), "actual": None,
             "key": bool(e.get("key", False)), "kind": e.get("kind"), "sep": bool(e.get("sep", False)),
-            "localDate": e["date"],
-            "source": raw.get("_sources", {}).get(e.get("source"), e.get("source", "manual")),
+            "localDate": e["date"], "refMonth": e.get("refMonth"),
+            "source": BLS_PAGES.get(e.get("kind")) or src.split(" ")[0],
         })
     return out
 
@@ -353,21 +411,11 @@ def load_manual():
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={}"
 
 
-FRED_UA = "BWebStockInsight/1.0 (+https://github.com/jetbench/bwebstockinsight)"  # FRED는 브라우저 흉내 UA를 막는 경우가 있음
-
-
 def _fred_series(series_id):
-    last = None
-    for attempt in range(3):
-        try:
-            req = urllib.request.Request(FRED_CSV.format(series_id), headers={"User-Agent": FRED_UA})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                text = r.read().decode("utf-8")
-            break
-        except Exception as e:  # noqa: BLE001
-            last = e
-    else:
-        raise RuntimeError(f"{series_id}: {last}")
+    try:
+        text = _get(FRED_CSV.format(series_id))  # FRED는 브라우저 흉내 UA를 막는 경우가 있어 UA 로 받음
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"{series_id}: {e}") from None
     out = {}
     for line in text.splitlines()[1:]:
         parts = line.strip().split(",")
@@ -442,23 +490,40 @@ def fetch_policy():
 def fetch_calendar():
     now = datetime.now(KST)
     monday = (now - timedelta(days=now.weekday())).date()
-    cal = {"weekStart": monday.isoformat(), "events": [], "error": None, "ffErrors": []}
-    ff, errs, ok = fetch_ff()
-    cal["ffErrors"] = errs
-    if not ok:
-        cal["error"] = "ForexFactory 일정을 받지 못했어요"
+    cal = {"weekStart": monday.isoformat(), "events": [], "error": None, "errors": [],
+           "actualsAt": None, "actualsSource": None}
+    try:
+        bea = fetch_bea_events()
+    except Exception as e:  # noqa: BLE001
+        bea = []
+        cal["errors"].append(f"BEA 발표 일정: {e}")
     try:
         manual = load_manual()
     except Exception as e:  # noqa: BLE001
         manual = []
-        cal["ffErrors"].append(f"events_manual.json: {e}")
-    # 수동 일정: 이번 주~다음 주 범위 + 미래 전체(다음 FOMC/금통위 안내용)
+        cal["errors"].append(f"events_manual.json: {e}")
+    # 수동 일정: 이번 주부터 미래 전체(다음 FOMC/금통위 안내용)
     keep = [e for e in manual if date.fromisoformat(e["date"]) >= monday]
-    evs = ff + keep
+    evs = [e for e in bea if date.fromisoformat(e["date"]) >= monday] + keep
+    # 이미 나온 BLS 발표에만 실제 수치를 붙인다(공식 API). 실패해도 일정은 그대로.
+    if any(e["kind"] in ("bls_cpi", "bls_emp", "bls_ppi") for e in evs):
+        try:
+            v = _bls_values()
+            n = 0
+            for e in evs:
+                if e.get("refMonth") and e["kind"] in ("bls_cpi", "bls_emp", "bls_ppi"):
+                    e["actual"] = bls_actual(e["kind"], e["refMonth"], v)
+                    n += bool(e["actual"])
+            cal["actualsAt"] = now.strftime("%Y-%m-%d %H:%M KST")
+            cal["actualsSource"] = "BLS 공개 API v1"
+        except Exception as e:  # noqa: BLE001
+            cal["errors"].append(f"BLS 발표 수치: {e}")
+    if not bea:
+        cal["error"] = "미국 GDP·PCE 발표 일정(BEA)을 받지 못했어요"
     evs.sort(key=lambda e: (e["date"], e["time"] or "00:00"))
     cal["events"] = evs
-    print(f"  일정: FF {len(ff)}건(주간 피드 {ok}개 성공), 수동 {len(keep)}건" +
-          (f", 오류 {errs}" if errs else ""))
+    print(f"  일정: BEA {len(bea)}건 중 {len([e for e in evs if e['kind'] and e['kind'].startswith('bea')])}건, "
+          f"수동(BLS·FOMC·금통위) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
     return cal
 
 
@@ -508,13 +573,40 @@ def fetch_kr_flow():
     return res
 
 
+def build_sources(records, policy, calendar, tsy_err):
+    """화면 하단 출처 표시용. temp=True 는 임시 출처(공식 출처로 바꾸기 전, 비영리 시험용)."""
+    yahoo = [r["name"] for r in records if r.get("src") == "yahoo"]
+    tsy = [r["name"] for r in records if r.get("src") == "treasury" and not r.get("error")]
+    out = []
+    if tsy:
+        out.append({"what": "미국 국채 금리(10년·2년)·금리차", "name": "미국 재무부(U.S. Department of the Treasury)",
+                    "url": TREASURY_PAGE, "temp": False})
+    out.append({"what": "미국 기준금리", "name": "FRED, Federal Reserve Bank of St. Louis (원자료: 연준 이사회)",
+                "url": "https://fred.stlouisfed.org/series/DFEDTARU", "temp": False})
+    out.append({"what": "한국 기준금리·금통위 일정", "name": "한국은행",
+                "url": "https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643", "temp": False})
+    out.append({"what": "FOMC 일정", "name": "미국 연방준비제도 이사회(Federal Reserve Board)",
+                "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "temp": False})
+    out.append({"what": "CPI·고용·PPI 발표일과 발표 수치", "name": "미국 노동통계국(BLS)",
+                "url": "https://www.bls.gov/schedule/", "temp": False,
+                "note": "BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov." +
+                        (f" (수치 받은 시각 {calendar.get('actualsAt')})" if calendar.get("actualsAt") else "")})
+    out.append({"what": "GDP·PCE 발표일", "name": "미국 경제분석국(U.S. Bureau of Economic Analysis, BEA)",
+                "url": BEA_PAGE, "temp": False})
+    if yahoo:
+        out.append({"what": "지수·환율·원자재·VIX·비트코인·관심 종목" + (" (미국 국채 금리 포함)" if tsy_err else ""),
+                    "name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "temp": True,
+                    "note": "임시 출처(비영리 시험용) — 공식·이용허락 출처로 바꾸는 중이에요"})
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="시장 지표·경제 일정 수집 -> markets.json")
     ap.add_argument("--out-dir", help="markets.json 을 쓸 폴더 (기본: 저장소 data/)")
     args = ap.parse_args(argv)
     out_path = Path(args.out_dir).resolve() / "markets.json" if args.out_dir else OUT
 
-    records = fetch_markets()
+    records, tsy_err = fetch_markets()
     stocks, stock_fails = fetch_stocks()
     try:
         kr_flow = fetch_kr_flow()
@@ -527,14 +619,15 @@ def main(argv=None) -> int:
     try:
         calendar = fetch_calendar()
     except Exception as e:  # noqa: BLE001
-        calendar = {"weekStart": None, "events": [], "error": f"일정 처리 실패: {e}", "ffErrors": []}
+        calendar = {"weekStart": None, "events": [], "error": f"일정 처리 실패: {e}", "errors": []}
         print(f"  일정 실패: {e}")
 
     ok = [r for r in records if not r["error"]]
     out = {
         "generatedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
         "generatedAtIso": datetime.now(KST).isoformat(timespec="seconds"),
-        "source": "Yahoo Finance (yfinance), ForexFactory",
+        "source": "미국 재무부·FRED·BLS·BEA·연준·한국은행(공식) + Yahoo Finance(임시 출처)",
+        "sources": build_sources(records, policy, calendar, tsy_err),
         "groups": GROUP_NAMES,
         "okCount": len(ok),
         "failCount": len(records) - len(ok),

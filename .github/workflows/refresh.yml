@@ -4,6 +4,7 @@
 # 갱신 일정(KST, config/refresh_schedule.json 과 같게 유지) -> cron(UTC, KST-9시간, 요일도 하루 앞당겨짐)
 #   평일 06:40 KST = 전날 21:40 UTC (일~목)  + 토 06:40 KST = 금 21:40 UTC  -> 40 21 * * 0-5
 #   평일 07:50 KST = 전날 22:50 UTC (일~목)                                 -> 50 22 * * 0-4
+#   평일 09:20 KST = 같은 날 00:20 UTC (월~금)                               -> 20 0 * * 1-5
 #   평일 12:40 / 15:40 / 23:40 KST = 같은 날 03:40 / 06:40 / 14:40 UTC (월~금) -> 40 3,6,14 * * 1-5
 # GitHub Actions 예약 실행은 몇 분~십여 분 늦을 수 있다(화면 지연 경고 여유 45분).
 name: refresh-and-deploy
@@ -12,6 +13,7 @@ on:
   schedule:
     - cron: "40 21 * * 0-5"
     - cron: "50 22 * * 0-4"
+    - cron: "20 0 * * 1-5"
     - cron: "40 3,6,14 * * 1-5"
   workflow_dispatch:
   push:
