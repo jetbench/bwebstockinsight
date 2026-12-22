@@ -774,7 +774,7 @@
       var m = nextMeeting(POLICY.fomc || []), mood = fedMood();
       var head = m ? ddayText(ddayOf(m)) + " · " + meetLabel(m) + " 발표" : "다음 FOMC 일정이 아직 없어요";
       return { kicker: "다음 미국 금리 결정(FOMC)" + (m && m.sep ? " · 점도표 나오는 회의" : ""), head: head,
-        actionLabel: "시장 분위기", action: mood ? mood.text + " (2년 금리로 본 대략적인 분위기예요)" : "2년 금리 데이터가 없어 분위기를 계산하지 못했어요",
+        actionLabel: "시장 분위기", action: mood ? mood.text + " (" + mood.short + ")" : "2년 금리 데이터가 없어 분위기를 계산하지 못했어요",
         icon: "calendar", iconLevel: "neutral", lines: [["미국 금리", esc(fedRangeText(POLICY.fed))], ["한국 금리", POLICY.korea ? num(POLICY.korea.rate, 2) + "%" : "—"]], extra: "" };
     }
   };
@@ -1475,7 +1475,10 @@
     if (!f || !t2) return null;
     var mid = (f.lower + f.upper) / 2, gap = t2.value - mid, band = RULES.policy.expectBand;
     var mood = gap < -band ? "시장은 앞으로 금리 인하 쪽을 더 예상하는 분위기" : gap > band ? "시장은 앞으로 금리 인상 쪽을 더 예상하는 분위기" : "시장은 당분간 동결 쪽을 예상하는 분위기";
-    return { text: mood + "예요", why: "미국 2년 국채 금리 " + num(t2.value, 2) + "%가 기준금리 중간값 " + num(mid, 3) + "%보다 " + num(Math.abs(gap), 2) + "%p " + (gap >= 0 ? "높아요" : "낮아요") + " · 2년 금리로 본 대략적인 분위기예요" };
+    var isTwo = t2.symbol !== "^IRX";  // 2년물을 못 받아 13주물로 대체된 경우 그대로 밝힌다
+    var nm = isTwo ? "미국 2년 국채 금리" : "미국 13주 국채 금리(2년물 대신)";
+    return { text: mood + "예요", short: isTwo ? "2년 금리로 본 대략적인 분위기예요" : "단기(13주) 금리로 본 대략적인 분위기예요",
+      why: nm + " " + num(t2.value, 2) + "%가 기준금리 중간값 " + num(mid, 3) + "%보다 " + num(Math.abs(gap), 2) + "%p " + (gap >= 0 ? "높아요" : "낮아요") + " · " + (isTwo ? "2년 금리로 본 대략적인 분위기예요" : "단기(13주) 금리로 본 대략적인 분위기예요") };
   }
   function fomcResultText(m) {
     if (!m.result) return "결과는 공식 수치(FRED)가 반영되면 보여드려요";
