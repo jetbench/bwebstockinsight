@@ -37,12 +37,40 @@ Windows 콘솔에서 한글이 깨지면 `set PYTHONIOENCODING=utf-8` 후 실행
 
 `dist/index.html` 은 데이터가 `<script type="application/json">` 으로 인라인된 단일 파일이다. 외부 요청이 없어 그대로 열거나 claude.ai Artifact로 게시할 수 있다.
 
+## 자동 갱신 (저장소를 건드리지 않음)
+
+갱신 일정(KST)은 `config/refresh_schedule.json` 한 곳에 있고, build 때 화면에 주입된다.
+
+| 시각 | 요일 | 의미 |
+| --- | --- | --- |
+| 06:40 | 월~토 | 간밤 미국장 마감 반영 (아침 브리핑 핵심). 토요일은 금요일 미국장 마감 반영 |
+| 07:50 | 월~금 | 8시 프리마켓(넥스트레이드) 시작 전 최종 점검 |
+| 12:40 | 월~금 | 한국장 점심 중간 점검 (수급은 잠정치) |
+| 15:40 | 월~금 | 한국장 마감 확정 (애프터마켓 15:40~20:00 거래는 지수에 반영 안 됨) |
+| 23:40 | 월~금 | 미국장 개장 직후 + 저녁 경제지표 발표 반영 |
+
+일요일은 갱신하지 않는다. 화면 맨 위 띠에 "○월 ○일(요일) HH:MM 기준 · ○분 전 갱신 · 다음 갱신 HH:MM"을 보여준다. 예정 시각보다 30분(`staleGraceMinutes`) 넘게 새 데이터가 없으면 띠가 주황색으로 바뀌고 "갱신이 늦어지고 있어요"가 뜬다. "?"를 누르면 갱신 주기 안내가 펼쳐진다.
+
+예약 실행용 명령(Windows PowerShell):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\refresh.ps1                 # 기본 %LOCALAPPDATA%\bwebstockinsight\out
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\refresh.ps1 -OutDir D:\bwsi  # 출력 폴더 지정
+```
+
+- 저장소의 `.venv` 파이썬으로 `fetch_data.py --out-dir` → `build.py --data --out-dir` 를 실행한다. 출력 폴더에 `markets.json`, `index.html` 을 쓰고 저장소 작업 트리는 바꾸지 않는다. 파일은 임시 파일에 다 쓴 뒤 바꿔치기한다.
+- 템플릿과 일정표는 스크립트가 든 저장소의 `index.template.html`, `config/refresh_schedule.json` 을 그대로 쓴다(코드는 그대로, 데이터만 바뀜).
+- 성공하면 마지막 줄에 요약 JSON을 출력하고 종료 코드 0으로 끝난다. 예: `{"ok":true,"index":"...\\index.html","generatedAt":"2026-12-22 15:18 KST","markets":{"ok":23,"fail":0,"failed":[]},"events":28,"calendarError":null,"stocks":30,"krFlow":true}`
+- 실패하면 0이 아닌 종료 코드로 끝난다: 2는 python 없음, 3은 fetch 실패(지표를 하나도 못 받음), 4는 build 실패, 5는 요약 실패, 1은 그 밖의 오류.
+
 ## 파일
 
 | 경로 | 역할 |
 | --- | --- |
 | `scripts/fetch_data.py` | 심볼 목록, 1년 일봉 수집, 이동평균(20/50/60/200일)·52주 고저·고점 대비 낙폭·1년 위치·1주/1개월/3개월 수익률·20일 변동성 계산, 금리차 계산, 경제 일정 수집·번역. 실패 심볼은 `error` 를 채워 남긴다 |
 | `data/events_manual.json` | ForexFactory에 없는 일정(FOMC·한국은행 금통위). 공식 일정표에서 확인한 날짜만, `_sources` 에 출처 URL |
+| `scripts/refresh.ps1` | 자동 갱신용. 저장소 밖 폴더에 fetch → build, 마지막 줄 요약 JSON |
+| `config/refresh_schedule.json` | 갱신 시각·의미·지연 경고 기준(단일 출처) |
 | `scripts/build.py` | 템플릿의 `__MARKETS_JSON__` 자리에 JSON을 넣어 `dist/index.html` 생성 |
 | `index.template.html` | 화면(HTML/CSS/JS, 외부 라이브러리 없음) |
 | `data/markets.json` | 마지막 수집 결과 |

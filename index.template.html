@@ -48,7 +48,22 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   h1 { font-size: 20px; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: 16px; margin: 0; letter-spacing: -0.01em; }
-  .date { color: var(--sub); font-size: 13px; margin-top: 2px; }
+  .fresh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 9px 12px;
+    border-radius: 12px; background: var(--good-bg); border: 1px solid transparent; font-size: 14px; }
+  .fresh-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--good); flex: 0 0 auto; }
+  .fresh-text { flex: 1 1 auto; min-width: 0; }
+  .fresh-text b { font-weight: 800; letter-spacing: -0.01em; }
+  .fresh-text span { color: var(--sub); }
+  .fresh-next { font-size: 13px; color: var(--sub); white-space: nowrap; }
+  .fresh button.q { margin-left: 0; }
+  .fresh.stale { background: var(--caution-bg); border-color: var(--caution); }
+  .fresh.stale .fresh-dot { background: var(--caution); border-radius: 1px; transform: rotate(45deg); }
+  .fresh.stale .fresh-text span { color: var(--caution); font-weight: 700; }
+  .fresh-info { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.6; }
+  .fresh-info ul { list-style: none; margin: 8px 0; padding: 0; }
+  .fresh-info li { display: flex; gap: 10px; padding: 3px 0; }
+  .fresh-info li b { font-variant-numeric: tabular-nums; flex: 0 0 44px; }
+  .fresh-info .warn { font-weight: 700; color: var(--caution); }
   .actions { display: flex; gap: 6px; flex-shrink: 0; }
   button {
     font: inherit; font-size: 13px; color: var(--text); background: var(--card);
@@ -249,7 +264,6 @@
     <div class="top">
       <div>
         <h1>아침 1분 시장</h1>
-        <div class="date" id="date"></div>
       </div>
       <div class="actions">
         <button type="button" id="themeBtn" class="lamp" role="switch" aria-checked="false" aria-label="다크 모드">
@@ -259,6 +273,13 @@
         <button type="button" id="editBtn" aria-pressed="false">편집</button>
       </div>
     </div>
+    <div class="fresh" id="fresh" role="status">
+      <span class="fresh-dot" aria-hidden="true"></span>
+      <span class="fresh-text"><b id="freshWhen"></b><span id="freshAgo"></span></span>
+      <span class="fresh-next" id="freshNext"></span>
+      <button type="button" class="q" id="freshQ" aria-expanded="false" aria-controls="freshInfo" aria-label="갱신 주기 안내">?</button>
+    </div>
+    <div class="fresh-info" id="freshInfo" hidden></div>
   </header>
 
   <nav class="chips" id="lenses" aria-label="내 목적"></nav>
@@ -1135,14 +1156,88 @@
   }
   applyTheme();
 
-  /* ---------- 날짜·하단 ---------- */
-  function headerDate() {
-    var g = DATA.generatedAt || "";
-    var mm = g.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!mm) return g;
-    return +mm[1] + "년 " + +mm[2] + "월 " + +mm[3] + "일 (" + wdOf(mm[0]) + ") · " + g.slice(11) + " 데이터";
+  /* =====================================================================
+   * 갱신 시각·주기 — 일정표는 config/refresh_schedule.json 하나에서 build 때 주입된다.
+   * 모든 계산은 KST(UTC+9) 기준: epoch(ms)에 9시간을 더한 뒤 UTC getter로 읽는다.
+   * ===================================================================== */
+  var REFRESH_SCHEDULE = __REFRESH_SCHEDULE_JSON__;
+  var DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  var KST_MS = 9 * 3600e3;
+  function genEpoch() {
+    if (DATA.generatedAtIso) { var t = Date.parse(DATA.generatedAtIso); if (!isNaN(t)) return t; }
+    var m = (DATA.generatedAt || "").match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/);
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - KST_MS : null;
   }
-  document.getElementById("date").textContent = headerDate();
+  function kstParts(ep) {
+    var d = new Date(ep + KST_MS);
+    return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), wd: d.getUTCDay(), h: d.getUTCHours(), mi: d.getUTCMinutes() };
+  }
+  function nextSlotAfter(ep) {
+    var p = kstParts(ep);
+    for (var add = 0; add <= 8; add++) {
+      var dayStart = Date.UTC(p.y, p.mo, p.d + add) - KST_MS;
+      var slots = (REFRESH_SCHEDULE.days || {})[DAY_KEYS[kstParts(dayStart).wd]] || [];
+      for (var i = 0; i < slots.length; i++) {
+        var hm = slots[i].split(":");
+        var at = dayStart + (+hm[0] * 60 + +hm[1]) * 60e3;
+        if (at > ep) return { at: at, hm: slots[i], dayOffset: add };
+      }
+    }
+    return null;
+  }
+  function agoText(ms) {
+    var min = Math.floor(ms / 60e3);
+    if (min < 1) return "방금";
+    if (min < 60) return min + "분 전";
+    var h = Math.floor(min / 60);
+    if (h < 24) return h + "시간" + (min % 60 ? " " + (min % 60) + "분" : "") + " 전";
+    return Math.floor(h / 24) + "일 전";
+  }
+  function slotLabel(slot, nowEp) {
+    var a = kstParts(slot.at), n = kstParts(nowEp);
+    var dayDiff = Math.round((Date.UTC(a.y, a.mo, a.d) - Date.UTC(n.y, n.mo, n.d)) / 864e5);
+    var pre = dayDiff === 0 ? "" : dayDiff === 1 ? "내일 " : WD[a.wd] + "요일 ";
+    return pre + slot.hm;
+  }
+  function renderFresh() {
+    var g = genEpoch(), now = Date.now(), box = document.getElementById("fresh");
+    if (g == null) { document.getElementById("freshWhen").textContent = DATA.generatedAt || "갱신 시각 모름"; return; }
+    var p = kstParts(g);
+    var pad = function (x) { return (x < 10 ? "0" : "") + x; };
+    document.getElementById("freshWhen").textContent = (p.mo + 1) + "월 " + p.d + "일(" + WD[p.wd] + ") " + pad(p.h) + ":" + pad(p.mi) + " 기준";
+    var due = nextSlotAfter(g), grace = (REFRESH_SCHEDULE.staleGraceMinutes || 30) * 60e3;
+    var stale = !!due && now > due.at + grace;
+    box.classList.toggle("stale", stale);
+    document.getElementById("freshAgo").textContent = stale
+      ? " · 갱신이 늦어지고 있어요 (마지막 갱신 " + agoText(now - g) + ")"
+      : " · " + agoText(Math.max(0, now - g)) + " 갱신";
+    var nx = nextSlotAfter(Math.max(now, g));
+    document.getElementById("freshNext").textContent = nx ? "다음 갱신 " + slotLabel(nx, now) : "";
+  }
+  function renderFreshInfo() {
+    var S = REFRESH_SCHEDULE, days = S.days || {}, slots = S.slots || {};
+    var wk = ["mon", "tue", "wed", "thu", "fri"].map(function (k) { return (days[k] || []).join(","); });
+    var same = wk.every(function (x) { return x === wk[0]; });
+    var html = "<b>자동 갱신 시각 (한국시간)</b><ul>" + Object.keys(slots).sort().map(function (hm) {
+      return "<li><b>" + esc(hm) + "</b><span>" + esc(slots[hm]) + "</span></li>";
+    }).join("") + "</ul>";
+    html += "<div>" + (same ? "평일(월~금) 하루 " + (days.mon || []).length + "번" : "평일 갱신 시각은 요일마다 달라요") +
+      " · 토요일 " + ((days.sat || []).join(", ") || "없음") + " · 일요일 " + ((days.sun || []).join(", ") || "쉬어요") + "</div>";
+    if (S.satNote) html += '<div class="muted">' + esc(S.satNote) + "</div>";
+    (S.notes || []).forEach(function (n) { html += '<div class="muted">' + esc(n) + "</div>"; });
+    html += '<div class="warn" style="margin-top:6px">실시간 시세가 아니에요. 장중 가격은 증권사 앱에서 확인하세요.</div>';
+    html += '<div class="muted">예정 시각보다 ' + (S.staleGraceMinutes || 30) + "분 넘게 새 데이터가 없으면 위 띠가 주황색으로 바뀌어요.</div>";
+    document.getElementById("freshInfo").innerHTML = html;
+  }
+  document.getElementById("freshQ").addEventListener("click", function (e) {
+    e.stopPropagation();
+    var info = document.getElementById("freshInfo"), open = info.hidden;
+    if (open) renderFreshInfo();
+    info.hidden = !open;
+    this.setAttribute("aria-expanded", String(open));
+  });
+  renderFresh();
+  setInterval(renderFresh, 60e3);
   var fails = MARKETS.filter(function (m) { return m.error; }).map(function (m) { return m.name; });
   document.getElementById("footer").innerHTML =
     "<b>규칙 기반 자동 판단이며 투자 권유가 아닙니다.</b> 현재 상태 점검용입니다." +

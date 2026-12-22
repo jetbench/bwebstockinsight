@@ -7,7 +7,9 @@
 """
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import math
 import re
 import statistics
@@ -415,7 +417,12 @@ def fetch_kr_flow():
     return res
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="시장 지표·경제 일정 수집 -> markets.json")
+    ap.add_argument("--out-dir", help="markets.json 을 쓸 폴더 (기본: 저장소 data/)")
+    args = ap.parse_args(argv)
+    out_path = Path(args.out_dir).resolve() / "markets.json" if args.out_dir else OUT
+
     records = fetch_markets()
     stocks, stock_fails = fetch_stocks()
     try:
@@ -431,6 +438,7 @@ def main() -> int:
     ok = [r for r in records if not r["error"]]
     out = {
         "generatedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+        "generatedAtIso": datetime.now(KST).isoformat(timespec="seconds"),
         "source": "Yahoo Finance (yfinance), ForexFactory",
         "groups": GROUP_NAMES,
         "okCount": len(ok),
@@ -441,9 +449,11 @@ def main() -> int:
         "stockFails": stock_fails,
         "krFlow": kr_flow,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"저장: {OUT} (지표 성공 {len(ok)} / 전체 {len(records)}, 일정 {len(calendar['events'])}건)")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_suffix(".json.tmp")  # 다 쓴 뒤 바꿔치기: 읽는 쪽이 반쯤 쓴 파일을 보지 않게
+    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, out_path)
+    print(f"저장: {out_path} (지표 성공 {len(ok)} / 전체 {len(records)}, 일정 {len(calendar['events'])}건)")
     return 0 if ok else 1
 
 
