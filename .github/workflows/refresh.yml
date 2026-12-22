@@ -1,0 +1,80 @@
+# 시장 데이터를 받아 단일 HTML 을 만들고 GitHub Pages 로 배포한다.
+# 데이터는 커밋하지 않고 배포만 한다(저장소 이력 오염 방지).
+#
+# 갱신 일정(KST, config/refresh_schedule.json 과 같게 유지) -> cron(UTC, KST-9시간, 요일도 하루 앞당겨짐)
+#   평일 06:40 KST = 전날 21:40 UTC (일~목)  + 토 06:40 KST = 금 21:40 UTC  -> 40 21 * * 0-5
+#   평일 07:50 KST = 전날 22:50 UTC (일~목)                                 -> 50 22 * * 0-4
+#   평일 12:40 / 15:40 / 23:40 KST = 같은 날 03:40 / 06:40 / 14:40 UTC (월~금) -> 40 3,6,14 * * 1-5
+# GitHub Actions 예약 실행은 몇 분~십여 분 늦을 수 있다(화면 지연 경고 여유 45분).
+name: refresh-and-deploy
+
+on:
+  schedule:
+    - cron: "40 21 * * 0-5"
+    - cron: "50 22 * * 0-4"
+    - cron: "40 3,6,14 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch market data
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/fetch_data.py --out-dir _data
+
+      - name: Build page
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/build.py --data _data/markets.json --out-dir _site
+
+      - name: Summary
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          d = json.load(open("_data/markets.json", encoding="utf-8"))
+          failed = [m["symbol"] for m in d["markets"] if m["error"]]
+          print(f"- generatedAt: {d['generatedAt']}")
+          print(f"- 지표: 성공 {d['okCount']} / 실패 {d['failCount']} {failed if failed else ''}")
+          print(f"- 경제 일정: {len(d['calendar']['events'])}건, 오류: {d['calendar']['error']}")
+          print(f"- 관심 종목 후보: {len(d.get('stocks') or [])}개")
+          EOF
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

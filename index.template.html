@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>아침 1분 시장 대시보드</title>
+<title>아침 1분 시장 대시보드 (시험 운영)</title>
 <meta name="claude:search" content="출근 전 1분 안에 시장을 점검하는 한국어 모닝 대시보드입니다. 해외주식 매수 검토, 국내주식, 바쁜 직장인 요약, 안전자산 점검 등 목적을 고르면 환율·지수 추세·VIX·금리를 규칙 기반으로 판단해 결론과 근거 숫자를 보여줍니다. 미국·한국·아시아 지수, 환율, 원자재, 금리와 이번 주 주요 경제 일정(한국시간)을 한 화면에서 보고, 세부 지표 카드는 순서 편집과 숨기기가 가능합니다.">
 <style>
   :root {
@@ -23,6 +23,16 @@
     --caution: #fb923c; --caution-bg: #33200f; --today: #2a2614; --shadow: none;
   }
   * { box-sizing: border-box; }
+  /* 시험 운영 띠: 라이트·다크 모두 같은 진한 노랑 바탕 + 검정 글자(대비 확보), 닫기 없음 */
+  :root { --trial-bg: #fcd34d; --trial-fg: #1f1300; --trial-line: #d97706; }
+  .trial { display: flex; align-items: flex-start; gap: 8px; margin: 0 -12px; padding: 10px 14px;
+    background: var(--trial-bg); color: var(--trial-fg); border-bottom: 3px solid var(--trial-line);
+    font-size: 13.5px; line-height: 1.5; }
+  .trial svg { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: var(--trial-fg); }
+  .trial p { margin: 0; max-width: 1096px; }
+  .trial b { font-weight: 800; }
+  h1 .beta { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0; vertical-align: 3px;
+    padding: 2px 7px; border-radius: 999px; background: var(--trial-bg); color: var(--trial-fg); }
   /* 다크모드 스위치(전구) */
   .lamp { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; }
   .lamp .track { position: relative; width: 46px; height: 26px; border-radius: 13px; background: #fde68a;
@@ -259,11 +269,15 @@
 </style>
 </head>
 <body>
+<div class="trial" role="note">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5L23 21H1z" fill="currentColor"/><path d="M12 9v5.5" stroke="var(--trial-bg)" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.4" fill="var(--trial-bg)"/></svg>
+  <p><b>시험 운영 중인 사이트예요</b> · 숫자와 판단이 틀릴 수 있어요 · 투자 판단은 본인 책임이며 투자 권유가 아니에요</p>
+</div>
 <div class="wrap">
   <header>
     <div class="top">
       <div>
-        <h1>아침 1분 시장</h1>
+        <h1>아침 1분 시장 <span class="beta">베타</span></h1>
       </div>
       <div class="actions">
         <button type="button" id="themeBtn" class="lamp" role="switch" aria-checked="false" aria-label="다크 모드">
@@ -1298,7 +1312,7 @@
   }
   function domesticExtraHTML() {
     var K = DATA.krFlow;
-    if (!K) return "";
+    if (!K) return '<h2>오늘 누가 샀나</h2><p class="muted">외국인·기관·개인 매매 동향은 준비 중이에요. 공식 데이터 출처를 확인하는 대로 보여드릴게요.</p>';
     var keys = ["KOSPI", "KOSDAQ"].filter(function (k) { return K.markets && K.markets[k]; });
     if (!keys.length) return '<h2>오늘 누가 샀나</h2><p class="muted">투자자별 매매 정보를 받지 못했어요.</p>';
     var html = '<h2>오늘 누가 샀나 <span class="muted" style="font-weight:400">' + esc(K.markets[keys[0]].date || "") + "</span></h2>";

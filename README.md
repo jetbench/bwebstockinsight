@@ -2,6 +2,13 @@
 
 아침 1분, 내가 정한 순서로 보는 주식 시장 대시보드 (지수·환율·금·금리·VIX).
 
+**사이트: https://jetbench.github.io/bwebstockinsight/**
+
+> **시험 운영 중(베타)인 사이트예요.** 숫자와 판단이 틀릴 수 있어요. 규칙 기반 자동 판단이며 투자 권유가 아니고, 투자 판단은 본인 책임이에요. 실시간 시세가 아니니 장중 가격은 증권사 앱에서 확인하세요.
+
+- 갱신(한국시간): 평일 06:40 · 07:50 · 12:40 · 15:40 · 23:40, 토요일 06:40, 일요일 없음 (GitHub Actions 예약 실행이라 몇 분~십여 분 늦을 수 있음)
+- 배포: `.github/workflows/refresh.yml` 이 예약 시각·수동 실행(workflow_dispatch)·main push 때 데이터를 새로 받아 빌드하고 GitHub Pages 로 배포한다. 데이터는 커밋하지 않는다.
+
 ## 화면 구성 (목적별 "판단 + 근거")
 
 대상은 직장 다니며 주식하는 사람. 숫자를 나열하지 않고, 고른 목적에 맞춰 쉬운 말로 결론 → 근거 → 세부 순으로 보여준다.
@@ -49,7 +56,7 @@ Windows 콘솔에서 한글이 깨지면 `set PYTHONIOENCODING=utf-8` 후 실행
 | 15:40 | 월~금 | 한국장 마감 확정 (애프터마켓 15:40~20:00 거래는 지수에 반영 안 됨) |
 | 23:40 | 월~금 | 미국장 개장 직후 + 저녁 경제지표 발표 반영 |
 
-일요일은 갱신하지 않는다. 화면 맨 위 띠에 "○월 ○일(요일) HH:MM 기준 · ○분 전 갱신 · 다음 갱신 HH:MM"을 보여준다. 예정 시각보다 30분(`staleGraceMinutes`) 넘게 새 데이터가 없으면 띠가 주황색으로 바뀌고 "갱신이 늦어지고 있어요"가 뜬다. "?"를 누르면 갱신 주기 안내가 펼쳐진다.
+일요일은 갱신하지 않는다. 화면 맨 위 띠에 "○월 ○일(요일) HH:MM 기준 · ○분 전 갱신 · 다음 갱신 HH:MM"을 보여준다. 예정 시각보다 45분(`staleGraceMinutes`, Actions 지연 감안) 넘게 새 데이터가 없으면 띠가 주황색으로 바뀌고 "갱신이 늦어지고 있어요"가 뜬다. "?"를 누르면 갱신 주기 안내가 펼쳐진다.
 
 예약 실행용 명령(Windows PowerShell):
 
@@ -82,5 +89,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\refresh.ps1 -OutDir 
 - 기준일은 각 거래소 현지 거래일이며, 장중에 수집하면 당일 값이 진행 중 시세일 수 있다.
 - 경제 일정은 ForexFactory 주간 JSON(`ff_calendar_thisweek.json`, 다음 주 파일은 있을 때만)을 미국 동부시간에서 KST로 바꿔 쓴다. 미국·유로·일본·중국·영국만, 중요도 높음·중간과 휴일만 남긴다.
 - 수동 일정 출처: FOMC는 연준 공식 일정(https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm), 금통위는 한국은행 보도자료 공보 2026-10-25호(2027년 금융통화위원회 정기회의 개최 예정일정).
-- 투자자별 순매수·오른/내린 종목 수는 네이버 증권 모바일 API(`m.stock.naver.com/api/index/{KOSPI|KOSDAQ}/integration`)를 쓴다. 키는 필요 없지만 공개 문서가 없는 비공식 엔드포인트라 예고 없이 바뀌거나 막힐 수 있고, 이용약관상 자동 수집이 제한될 수 있다. `scripts/fetch_data.py` 의 `KR_FLOW_ENABLED = False` 로 끄면 화면에서 해당 패널만 빠진다. 단위는 억원, 장중 수집값은 잠정치.
+- 투자자별 순매수·오른/내린 종목 수는 네이버 증권 모바일 API(`m.stock.naver.com/api/index/{KOSPI|KOSDAQ}/integration`)를 쓴다. 키는 필요 없지만 공개 문서가 없는 비공식 엔드포인트라 예고 없이 바뀌거나 막힐 수 있고, 이용약관상 자동 수집이 제한될 수 있다. 공개 사이트에서는 끈다: `scripts/fetch_data.py` 의 `KR_FLOW_ENABLED = False`(기본값)이면 화면에 "준비 중"으로 나온다. 개인용으로만 켤 것. 단위는 억원, 장중 수집값은 잠정치.
 - 지연된 시세이며 투자 권유가 아니다.
