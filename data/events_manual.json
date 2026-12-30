@@ -6,7 +6,8 @@
   "bokRate": "https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643 (한국은행 '한국은행 기준금리 추이', 2026-12-22 확인)",
   "bls": "https://www.bls.gov/schedule/news_release/cpi.htm · https://www.bls.gov/schedule/news_release/empsit.htm · https://www.bls.gov/schedule/news_release/ppi.htm (미국 노동통계국 공식 발표 일정, 2026-12-22 확인 — bls.gov 가 스크립트 접근을 막아 web.archive.org 의 2026-12-18~20 저장본으로 읽음. 발표 시각 08:30 ET)",
   "nyse": "https://www.nyse.com/markets/hours-calendars (뉴욕증권거래소 공식 'Holidays & Trading Hours', 2026-12-30 확인: 'All NYSE markets observe U.S. holidays as listed below for 2027, 2028, and 2029.' 2027 휴장 10일(1/1, 1/18, 2/15, 3/26, 5/31, 6/18, 7/5, 9/6, 11/25, 12/24) + 조기 폐장 'Each market will close early at 1:00 p.m. ... on Friday, November 26, 2027'. 날짜는 미국 현지(ET) 기준)",
-  "krx": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp (한국거래소 KRX 정보데이터시스템 '휴장일' 공식 조회, 2026-12-30 확인: 한국거래소 2027년 휴장일 16일 + 2026-12-31 연말휴장일)"
+  "krx": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp (한국거래소 KRX 정보데이터시스템 '휴장일' 공식 조회, 2026-12-30 확인: 한국거래소 2027년 휴장일 16일 + 2026-12-31 연말휴장일)",
+  "nts": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7708&mi=2307 (국세청 '양도소득세 법정 신고기한', 2026-12-31 확인: 주식 확정 '양도일이 속하는 연도의 다음연도 5.1 ~ 5.31일까지 (국외주식, 파생상품 포함)', 국외주식은 예정신고 면제, '신고·납부 기한이 토요일·일요일·공휴일·근로자의 날인 경우 그 날의 다음 날을 기한으로 함'. 2027-05-31 은 월요일이라 그대로 기한) · https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7707 (국세청 '양도소득세' 안내, 기본공제 250만원)"
  },
  "_coverage_comment": "출처별로 공식 일정을 어디까지 확인했는지(이 날짜까지 빠짐없이 넣었음). 이 날짜 뒤는 화면에 '일정 확인 중'으로 나온다. 새해 일정을 넣으면 같이 고친다. BEA 는 공식 JSON 의 마지막 날짜를 자동으로 쓴다.",
  "coverage": {
@@ -375,6 +376,16 @@
    "kind": "fomc"
   },
   {
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "impact": "tax",
+   "source": "nts",
+   "kind": "tax_overseas",
+   "date": "2027-05-01",
+   "title": "해외주식 양도세 신고 기간이에요(연 250만원 넘는 이익) — 5/1~5/31, 2026년 거래분"
+  },
+  {
    "date": "2027-05-03",
    "time": null,
    "tz": "Asia/Seoul",
@@ -464,6 +475,16 @@
    "source": "nyse",
    "kind": "nyse_holiday",
    "holidayName": "메모리얼 데이"
+  },
+  {
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "impact": "tax",
+   "source": "nts",
+   "kind": "tax_overseas",
+   "date": "2027-05-31",
+   "title": "해외주식 양도세 신고 마지막 날이에요(연 250만원 넘는 이익, 2026년 거래분)"
   },
   {
    "date": "2027-06-04",

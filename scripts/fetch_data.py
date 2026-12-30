@@ -533,7 +533,7 @@ def fetch_calendar():
     evs.sort(key=lambda e: (e["date"], e["time"] or "00:00"))
     cal["events"] = evs
     print(f"  일정: BEA {len(bea)}건 중 {len([e for e in evs if e['kind'] and e['kind'].startswith('bea')])}건, "
-          f"수동(BLS·FOMC·금통위·휴장일) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
+          f"수동(BLS·FOMC·금통위·휴장일·세금) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
     return cal
 
 
@@ -603,6 +603,8 @@ def build_sources(records, policy, calendar, tsy_err):
                         (f" (수치 받은 시각 {calendar.get('actualsAt')})" if calendar.get("actualsAt") else "")})
     out.append({"what": "GDP·PCE 발표일", "name": "미국 경제분석국(U.S. Bureau of Economic Analysis, BEA)",
                 "url": BEA_PAGE, "temp": False})
+    out.append({"what": "세금 일정(해외주식 양도소득세 신고 기간)", "name": "국세청",
+                "url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7708&mi=2307", "temp": False})
     out.append({"what": "미국 증시 휴장일·조기 폐장", "name": "뉴욕증권거래소(NYSE) Holidays & Trading Hours",
                 "url": "https://www.nyse.com/markets/hours-calendars", "temp": False})
     out.append({"what": "국내 증시 휴장일", "name": "한국거래소(KRX) 휴장일",
