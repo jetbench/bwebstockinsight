@@ -70,6 +70,8 @@ jobs:
           print(f"- 지표: 성공 {d['okCount']} / 실패 {d['failCount']} {failed if failed else ''}")
           print(f"- 경제 일정: {len(d['calendar']['events'])}건, 오류: {d['calendar']['error']}")
           print(f"- 관심 종목 후보: {len(d.get('stocks') or [])}개")
+          sec = d.get("sectors") or {}
+          print("- 업종(주도주 체크): " + ", ".join(f"{k} {'실패 ' + str(v.get('error')) if v.get('error') else '성공'}" for k, v in sec.items()))
           EOF
 
       - uses: actions/configure-pages@v5

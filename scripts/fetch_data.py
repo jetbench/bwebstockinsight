@@ -554,6 +554,28 @@ def fetch_stocks():
     return out, fails
 
 
+# 주도주 이동 체크('요즘 어디가 강해요?')에만 쓰는 업종 대표값. 지수 자체를 받을 공식·키 없는 출처가 없어
+# 지수를 그대로 따라가는 ETF 가격으로 대신한다(기존 임시 출처 Yahoo). 실패하면 error 를 남기고 화면은 '받지 못함'.
+SECTORS = [
+    ("KRHC", "143860.KS", "KRX 헬스케어(바이오)", "KRX 헬스케어 지수를 따라가는 ETF 가격으로 계산"),
+]
+
+
+def fetch_sectors():
+    out = {}
+    for id_, sym, name, note in SECTORS:
+        try:
+            dates, vals = fetch_one(sym, 1)
+            out[id_] = {"id": id_, "symbol": sym, "name": name, "note": note, "src": "yahoo",
+                        "asOf": dates[-1], "value": _r(vals[-1]), "stats": compute_stats(vals), "error": None}
+            print(f"  OK   {sym:10s} {name} 1개월 {out[id_]['stats']['ret1m']}% 3개월 {out[id_]['stats']['ret3m']}%")
+        except Exception as e:  # noqa: BLE001
+            out[id_] = {"id": id_, "symbol": sym, "name": name, "note": note, "src": "yahoo",
+                        "asOf": None, "value": None, "stats": None, "error": f"{sym}: {e}"}
+            print(f"  FAIL {sym:10s} {name} -> {e}")
+    return out
+
+
 def _to_int(s):
     return int(str(s).replace(",", "").replace("+", "")) if s not in (None, "") else None
 
@@ -610,7 +632,7 @@ def build_sources(records, policy, calendar, tsy_err):
     out.append({"what": "국내 증시 휴장일", "name": "한국거래소(KRX) 휴장일",
                 "url": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp", "temp": False})
     if yahoo:
-        out.append({"what": "지수·환율·원자재·VIX·비트코인·관심 종목" + (" (미국 국채 금리 포함)" if tsy_err else ""),
+        out.append({"what": "지수·환율·원자재·VIX·비트코인·관심 종목·업종(헬스케어 ETF)" + (" (미국 국채 금리 포함)" if tsy_err else ""),
                     "name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "temp": True,
                     "note": "임시 출처(비영리 시험용) — 공식·이용허락 출처로 바꾸는 중이에요"})
     return out
@@ -624,6 +646,10 @@ def main(argv=None) -> int:
 
     records, tsy_err = fetch_markets()
     stocks, stock_fails = fetch_stocks()
+    try:
+        sectors = fetch_sectors()
+    except Exception as e:  # noqa: BLE001
+        sectors = {"KRHC": {"id": "KRHC", "error": str(e), "stats": None}}
     try:
         kr_flow = fetch_kr_flow()
     except Exception as e:  # noqa: BLE001
@@ -651,6 +677,7 @@ def main(argv=None) -> int:
         "calendar": calendar,
         "stocks": stocks,
         "stockFails": stock_fails,
+        "sectors": sectors,
         "krFlow": kr_flow,
         "policy": policy,
     }

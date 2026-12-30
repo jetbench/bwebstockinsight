@@ -21,6 +21,7 @@
 | 원/달러 등 환율 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 ECOS |
 | 코스피·코스닥 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 금융위원회 지수시세정보 |
 | 한국 관심 종목 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 금융위원회 주식시세정보 |
+| 업종: KRX 헬스케어(바이오, ETF 143860.KS 가격으로 대신) | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 금융위원회 지수시세정보 |
 | WTI | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처** → 2단계 EIA |
 | 미국 지수·VIX·금·은·구리·달러인덱스·비트코인·아시아 지수·반도체 지수·미국 관심 종목 | Yahoo Finance | 없음 | 조건부 | **불가** | Yahoo Finance | **임시 출처(비영리 시험용)** → 3단계 유료 공급사 검토 |
 | (참고) 원/달러 FRED DEXKOUS | FRED | 없음 | 가능 | 불가(FRED 약관) | — | 미적용: 주 1회 갱신이라 며칠씩 늦음(2026-12-22 확인 시 최신 2026-12-18). 보조로도 부적합 |
