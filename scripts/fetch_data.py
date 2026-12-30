@@ -520,6 +520,14 @@ def fetch_calendar():
             cal["errors"].append(f"BLS 발표 수치: {e}")
     if not bea:
         cal["error"] = "미국 GDP·PCE 발표 일정(BEA)을 받지 못했어요"
+    # 공식 일정을 어디까지 확인했는지: 화면이 그 뒤를 '일정 확인 중'으로 표시
+    try:
+        cov = dict(json.loads(MANUAL_EVENTS.read_text(encoding="utf-8")).get("coverage") or {})
+    except Exception:  # noqa: BLE001
+        cov = {}
+    if bea:
+        cov["bea"] = max(e["date"] for e in bea)
+    cal["coverage"] = cov
     evs.sort(key=lambda e: (e["date"], e["time"] or "00:00"))
     cal["events"] = evs
     print(f"  일정: BEA {len(bea)}건 중 {len([e for e in evs if e['kind'] and e['kind'].startswith('bea')])}건, "

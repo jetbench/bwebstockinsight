@@ -27,6 +27,17 @@
 
 "임시 출처"로 표시하는 지표는 화면 카드와 하단 출처 목록에 `임시 출처` 꼬리표가 붙는다(`markets[].src == "yahoo"`).
 
+## 2027 경제 일정 점검 (2026-12-30)
+
+연말 점검으로 2027년 1월 이후 일정이 다 들어 있는지 확인했다. 공식 출처만 썼고, 못 구한 기간은 화면에 "일정 확인 중"으로 나온다(`events_manual.json` 의 `coverage`, BEA 는 공식 JSON 의 마지막 날짜).
+
+| 일정 | 출처 URL | 확인일 | 결과 |
+| --- | --- | --- | --- |
+| BLS CPI·고용보고서·PPI | https://www.bls.gov/schedule/news_release/cpi.htm · https://www.bls.gov/schedule/news_release/empsit.htm · https://www.bls.gov/schedule/news_release/ppi.htm | 2026-12-22 (2026-12-30 재확인 시도: bls.gov 403, web.archive.org 429로 못 읽음) | 2027년 1~12월 각 12건 모두 있음. 2028년 1월 이후 발표(2027년 12월분)는 아직 못 넣음 → 2028-01-01부터 "일정 확인 중" |
+| BEA GDP·PCE | https://apps.bea.gov/API/signup/release_dates.json | 2026-12-30 | 2027-01-28 ~ 2027-12-22 GDP·PCE 각 12건 자동 수신. 그 뒤는 "일정 확인 중" |
+| FOMC | https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (Last Update: December 09, 2026) | 2026-12-30 | 2027년 8회 모두 있음. **보충: 2028-01-25~26 회의(1/26 14:00 ET 발표, 한국시간 1/27 04:00)** — 페이지의 "A two-day meeting is scheduled for January 25-26, 2028." 그 뒤는 "일정 확인 중" |
+| 한국은행 금통위 | https://www.bok.or.kr/portal/bbs/B0000502/view.do?menuNo=201265&nttId=11066075 (공보 2026-10-25호) | 2026-12-22 | 2027년 통화정책방향 결정회의 8회 모두 있음. 2028년 일정은 아직 미발표 → 2028-01-01부터 "일정 확인 중" |
+
 ## 출처별 근거
 
 ### 미국 재무부 — Daily Treasury Par Yield Curve Rates

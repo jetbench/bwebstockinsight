@@ -43,7 +43,8 @@ def main(argv=None) -> int:
             return 1
     data = json.loads(data_path.read_text(encoding="utf-8"))
     schedule = json.loads(SCHEDULE.read_text(encoding="utf-8"))
-    schedule.pop("_comment", None)
+    for k in [k for k in schedule if k.startswith("_")]:  # 주석용 키는 화면에 넣지 않는다
+        schedule.pop(k)
     html = tpl.replace(SCHEDULE_PLACEHOLDER, _script_safe(schedule)).replace(PLACEHOLDER, _script_safe(data))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".html.tmp")
