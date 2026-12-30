@@ -99,9 +99,11 @@ def _ret(vals, n):
     return (vals[-1] / vals[-1 - n] - 1) * 100 if len(vals) > n and vals[-1 - n] else None
 
 
-def compute_stats(vals, is_rate=False):
-    """vals: 1년 종가(오래된 것 -> 최근). 금리는 수익률(%) 대신 변화폭(%p)도 같이."""
+def compute_stats(vals, is_rate=False, ret_vals=None):
+    """vals: 1년 종가(오래된 것 -> 최근). 금리는 수익률(%) 대신 변화폭(%p)도 같이.
+    ret_vals: 수익률(1주·1개월·3개월)만 따로 계산할 배당 조정 종가(개별 종목·ETF). 없으면 vals."""
     cur = vals[-1]
+    rv = ret_vals if ret_vals is not None and len(ret_vals) == len(vals) else vals
     hi, lo = max(vals), min(vals)
     st = {
         "ma20": _r(_ma(vals, 20)), "ma50": _r(_ma(vals, 50)),
@@ -109,7 +111,7 @@ def compute_stats(vals, is_rate=False):
         "hi52": _r(hi), "lo52": _r(lo),
         "ddFromHigh": _r((cur / hi - 1) * 100 if hi else None, 2),
         "pos1y": _r((cur - lo) / (hi - lo) * 100 if hi != lo else 50.0, 1),
-        "ret1w": _r(_ret(vals, 5), 2), "ret1m": _r(_ret(vals, 21), 2), "ret3m": _r(_ret(vals, 63), 2),
+        "ret1w": _r(_ret(rv, 5), 2), "ret1m": _r(_ret(rv, 21), 2), "ret3m": _r(_ret(rv, 63), 2),
         "days": len(vals),
     }
     for n in (20, 50, 60, 200):
@@ -120,22 +122,36 @@ def compute_stats(vals, is_rate=False):
     st["bigMovePct"] = BIG_MOVE_PCT
     rets = [vals[i] / vals[i - 1] - 1 for i in range(max(1, len(vals) - 20), len(vals)) if vals[i - 1]]
     st["vol20"] = _r(statistics.pstdev(rets) * math.sqrt(252) * 100, 2) if len(rets) >= 5 else None
+    if rv is not vals:
+        st["retAdj"] = True  # 수익률은 배당 빠진 날 하락을 되돌린(배당 조정) 종가 기준
     if is_rate:  # 금리는 bp 변화가 의미 있음
         for key, n in (("chg1w", 5), ("chg1m", 21), ("chg3m", 63)):
             st[key] = _r(cur - vals[-1 - n], 4) if len(vals) > n else None
     return st
 
 
-def fetch_one(symbol: str, mult: float):
+def fetch_one(symbol: str, mult: float, adj: bool = False):
+    """1년 일봉 종가. Yahoo Close 는 액면분할은 반영, 배당은 미반영.
+    adj=True 면 (dates, vals, adj_vals): adj_vals 는 배당 조정 종가(Adj Close, 같은 날짜) — 개별 종목·ETF 수익률용."""
     hist = yf.Ticker(symbol).history(period="1y", interval="1d", auto_adjust=False)
     if hist is None or hist.empty or "Close" not in hist:
         raise RuntimeError("빈 데이터")
-    closes = hist["Close"].dropna()
-    if len(closes) < 2:
-        raise RuntimeError(f"종가 {len(closes)}개뿐")
-    dates = [d.strftime("%Y-%m-%d") for d in closes.index]
-    vals = [round(float(v) * mult, 4) for v in closes.values]
-    return dates, vals
+    # 마감 전·미확정 행(Close 가 비어 있음)은 뺀다
+    hist = hist[hist["Close"].notna()]
+    if len(hist) < 2:
+        raise RuntimeError(f"종가 {len(hist)}개뿐")
+    dates = [d.strftime("%Y-%m-%d") for d in hist.index]
+    vals = [round(float(v) * mult, 4) for v in hist["Close"].values]
+    if not adj:
+        return dates, vals
+    if "Adj Close" in hist and hist["Adj Close"].notna().all():
+        avals = [round(float(v) * mult, 4) for v in hist["Adj Close"].values]
+    else:
+        avals = vals
+    return dates, vals, avals
+
+
+SERIES = {}  # 주도주 비교·레버리지 계산용 1년 종가(수익률 기준값): id -> (dates, vals)
 
 
 def build_record(id_, symbol, name, group, unit, dates, vals, note=None):
@@ -192,6 +208,7 @@ def fetch_markets():
                 rec["src"] = "yahoo"
                 records.append(rec)
                 full[id_] = (dates, vals)
+                SERIES[id_] = (dates, vals)
                 print(f"  OK   {sym:10s} {name} = {vals[-1]} ({len(vals)}일)")
                 break
             except Exception as e:  # noqa: BLE001
@@ -541,12 +558,13 @@ def fetch_stocks():
     out, fails = [], []
     for sym, name, market in STOCKS:
         try:
-            dates, vals = fetch_one(sym, 1)
+            dates, vals, avals = fetch_one(sym, 1, adj=True)
             value, prev = vals[-1], vals[-2]
+            SERIES[sym] = (dates, avals)
             out.append({
                 "id": sym, "name": name, "market": market, "currency": "USD" if market == "us" else "KRW",
                 "value": _r(value), "change": _r(value - prev), "changePct": _r((value / prev - 1) * 100 if prev else None),
-                "asOf": dates[-1], "stats": compute_stats(vals),
+                "asOf": dates[-1], "stats": compute_stats(vals, ret_vals=avals),
             })
         except Exception as e:  # noqa: BLE001
             fails.append(f"{sym}: {e}")
@@ -565,14 +583,102 @@ def fetch_sectors():
     out = {}
     for id_, sym, name, note in SECTORS:
         try:
-            dates, vals = fetch_one(sym, 1)
+            dates, vals, avals = fetch_one(sym, 1, adj=True)
+            SERIES[id_] = (dates, avals)
             out[id_] = {"id": id_, "symbol": sym, "name": name, "note": note, "src": "yahoo",
-                        "asOf": dates[-1], "value": _r(vals[-1]), "stats": compute_stats(vals), "error": None}
+                        "asOf": dates[-1], "value": _r(vals[-1]), "stats": compute_stats(vals, ret_vals=avals), "error": None}
             print(f"  OK   {sym:10s} {name} 1개월 {out[id_]['stats']['ret1m']}% 3개월 {out[id_]['stats']['ret3m']}%")
         except Exception as e:  # noqa: BLE001
             out[id_] = {"id": id_, "symbol": sym, "name": name, "note": note, "src": "yahoo",
                         "asOf": None, "value": None, "stats": None, "error": f"{sym}: {e}"}
             print(f"  FAIL {sym:10s} {name} -> {e}")
+    return out
+
+
+# 주도주 비교는 같은 날짜끼리: 한쪽만 마지막 날 종가가 늦게 들어오면(예: 지수는 미확정, ETF 는 확정)
+# 하루 차이로 비교가 어긋난다. 그룹마다 모든 계열이 가진 마지막 날을 끝으로, 기준 계열(코스피·S&P500)의
+# 21·63거래일 전 날짜를 시작으로 잡고, 각 계열은 그 날짜(없으면 그 전 가장 가까운 날)의 종가로 계산한다.
+LEADER_GROUPS = {
+    "kr": ("KS11", ["KS11", "KQ11", "005930.KS", "000660.KS", "KRHC"]),
+    "us": ("GSPC", ["GSPC", "SOX"]),
+}
+
+
+def _close_on(dates, vals, d):
+    i = None
+    for k, x in enumerate(dates):
+        if x <= d:
+            i = k
+        else:
+            break
+    return (dates[i], vals[i]) if i is not None else (None, None)
+
+
+def build_leader():
+    out = {}
+    for g, (ref, ids) in LEADER_GROUPS.items():
+        have = [i for i in ids if i in SERIES]
+        if ref not in SERIES or len(have) < 2:
+            out[g] = {"error": "기준 계열 없음", "items": {}}
+            continue
+        end = min(SERIES[i][0][-1] for i in have)
+        rd = [d for d in SERIES[ref][0] if d <= end]
+        if len(rd) < 64:
+            out[g] = {"error": "기간 부족", "items": {}}
+            continue
+        b1, b3 = rd[-22], rd[-64]
+        items = {}
+        for i in have:
+            ds, vs = SERIES[i]
+            d0, v0 = _close_on(ds, vs, end)
+            d1, v1 = _close_on(ds, vs, b1)
+            d3, v3 = _close_on(ds, vs, b3)
+            if not (v0 and v1 and v3):
+                continue
+            items[i] = {"m1": _r((v0 / v1 - 1) * 100, 2), "m3": _r((v0 / v3 - 1) * 100, 2),
+                        "end": d0, "endClose": _r(v0), "from1m": d1, "close1m": _r(v1), "from3m": d3, "close3m": _r(v3)}
+        out[g] = {"asOf": end, "from1m": b1, "from3m": b3, "items": items, "error": None}
+        print(f"  주도주 비교({g}) {b3}·{b1} -> {end}: " + ", ".join(f"{k} {v['m1']}/{v['m3']}" for k, v in items.items()))
+    return out
+
+
+# 레버리지 ETF 주의 체크: 지수 1배 결과 vs '같은 지수를 매일 2배·3배로 따라갔다면'(가상 계산, 수수료·이자 제외).
+# 나스닥100 은 이 계산에만 쓴다(기존 임시 출처 Yahoo). SOX 는 지표 데이터 재사용.
+LEVERAGE = [("NDX", "^NDX", "나스닥100"), ("SOX", None, "반도체(SOX)")]
+LEV_DAYS = 63  # 최근 3개월(거래일)
+
+
+def _lev_sim(vals, n, k):
+    p = 1.0
+    for i in range(len(vals) - n, len(vals)):
+        p *= max(0.0, 1 + k * (vals[i] / vals[i - 1] - 1))
+    return (p - 1) * 100
+
+
+def fetch_leverage():
+    out = {}
+    for id_, sym, name in LEVERAGE:
+        try:
+            if sym:
+                dates, vals = fetch_one(sym, 1)
+                SERIES[id_] = (dates, vals)
+            elif id_ in SERIES:
+                dates, vals = SERIES[id_]
+            else:
+                raise RuntimeError("지표 데이터 없음")
+            if len(vals) <= LEV_DAYS:
+                raise RuntimeError(f"종가 {len(vals)}개뿐")
+            st = compute_stats(vals)
+            out[id_] = {"id": id_, "symbol": sym or "^SOX", "name": name, "src": "yahoo", "error": None,
+                        "asOf": dates[-1], "from": dates[-1 - LEV_DAYS], "days": LEV_DAYS, "vol20": st["vol20"],
+                        "x1": _r((vals[-1] / vals[-1 - LEV_DAYS] - 1) * 100, 2),
+                        "x2": _r(_lev_sim(vals, LEV_DAYS, 2), 2), "x3": _r(_lev_sim(vals, LEV_DAYS, 3), 2),
+                        "closes": vals[-1 - LEV_DAYS:], "dates": dates[-1 - LEV_DAYS:]}
+            o = out[id_]
+            print(f"  레버리지 {name}: {o['from']}->{o['asOf']} 1배 {o['x1']}% 2배 {o['x2']}% 3배 {o['x3']}% vol20 {o['vol20']}")
+        except Exception as e:  # noqa: BLE001
+            out[id_] = {"id": id_, "symbol": sym or "^SOX", "name": name, "src": "yahoo", "error": f"{e}"}
+            print(f"  FAIL 레버리지 {name} -> {e}")
     return out
 
 
@@ -632,7 +738,7 @@ def build_sources(records, policy, calendar, tsy_err):
     out.append({"what": "국내 증시 휴장일", "name": "한국거래소(KRX) 휴장일",
                 "url": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp", "temp": False})
     if yahoo:
-        out.append({"what": "지수·환율·원자재·VIX·비트코인·관심 종목·업종(헬스케어 ETF)" + (" (미국 국채 금리 포함)" if tsy_err else ""),
+        out.append({"what": "지수·환율·원자재·VIX·비트코인·관심 종목·업종(헬스케어 ETF)·나스닥100(레버리지 계산)" + (" (미국 국채 금리 포함)" if tsy_err else ""),
                     "name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "temp": True,
                     "note": "임시 출처(비영리 시험용) — 공식·이용허락 출처로 바꾸는 중이에요"})
     return out
@@ -650,6 +756,14 @@ def main(argv=None) -> int:
         sectors = fetch_sectors()
     except Exception as e:  # noqa: BLE001
         sectors = {"KRHC": {"id": "KRHC", "error": str(e), "stats": None}}
+    try:
+        leader = build_leader()
+    except Exception as e:  # noqa: BLE001
+        leader = {"error": str(e)}
+    try:
+        leverage = fetch_leverage()
+    except Exception as e:  # noqa: BLE001
+        leverage = {"error": str(e)}
     try:
         kr_flow = fetch_kr_flow()
     except Exception as e:  # noqa: BLE001
@@ -678,6 +792,8 @@ def main(argv=None) -> int:
         "stocks": stocks,
         "stockFails": stock_fails,
         "sectors": sectors,
+        "leader": leader,
+        "leverage": leverage,
         "krFlow": kr_flow,
         "policy": policy,
     }

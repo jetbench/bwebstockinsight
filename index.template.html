@@ -240,7 +240,8 @@
   .calc-res { font-size: 17px; font-weight: 600; margin: 12px 0 4px; }
   .tip { font-size: 13px; margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: var(--chip); line-height: 1.55; }
   .tip b { margin-right: 4px; }
-  .leader { margin-bottom: 16px; }
+  .leader, .lev { margin-bottom: 16px; }
+  .lev h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .leader h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .leader-lines { margin-top: 6px; }
   .leader-lines li { padding: 6px 0; }
@@ -424,6 +425,9 @@
     // 주도주 이동 체크('요즘 어디가 강해요?'): 1개월·3개월 수익률 차이(%p). 두 기간 모두 samePp 미만이면 '비슷해요'.
     // 한쪽 기간만 samePp 이상이면 그 기간을 밝혀서 말하고, 두 기간 방향이 엇갈리면 둘 다 그대로 말한다(예측 없이 지난 흐름만)
     leader: { samePp: 2.0 },
+    // 레버리지 ETF 주의 체크(미국 주식 탭): 최근 20거래일 변동성(vol20, 1년 기준으로 환산한 %)이 calm 미만 '잔잔해요',
+    // rough 이상 '크게 출렁여요', 사이 '보통'. 1분 요약에는 '크게 출렁여요'인 지수가 있을 때만 한 줄. 특정 상품명은 쓰지 않는다
+    leverage: { calm: 20, rough: 35 },
     why: { movePct: 1.0, soxPct: 1.0, nasdaqPct: 1.0, krwPct: 0.5, asiaPct: 0.7, rateBp: 7, vixPct: 10, oilPct: 3.0, maxCauses: 2 }
   };
 
@@ -514,6 +518,7 @@
     bok: ["금통위 (한국 금리 결정)", "한국은행 금융통화위원회가 1년에 8번 한국 기준금리를 정해요. 대출금리와 원/달러 환율에 영향을 줘요."],
     rateGap: ["한미 금리차", "미국 기준금리와 한국 기준금리의 차이예요. 미국이 더 높으면 더 높은 이자를 찾아 돈이 달러로 옮겨가기 쉬워 원화가 약해지는 경우가 많아요."],
     kospi: ["코스피·코스닥", "코스피는 삼성전자 같은 큰 회사 중심의 한국 대표 지수, 코스닥은 중소·성장 기업 중심 지수예요."],
+    lev: ["레버리지(2배·3배) ETF와 음의 복리", "레버리지 ETF는 지수의 '하루' 등락을 2배·3배로 따라가요. 매일 새로 배수를 적용하기 때문에, 오르내림을 반복하면 지수가 제자리로 돌아와도 손실이 쌓일 수 있어요(음의 복리). 예: 지수가 하루 +10%, 다음 날 −9.1%면 지수는 제자리지만, 3배는 +30% 뒤 −27.3%라 약 −5.5%가 돼요. 시장이 크게 출렁일수록 이 차이가 커져요. 오래 들고 있으면 지수 수익률의 2배·3배가 되지 않을 수 있어요."],
     leader: ["주도주 (요즘 어디가 강해요?)", "요즘 시장에서 다른 주식보다 더 많이 오르며 시장을 이끈 주식 무리를 주도주라고 불러요. 여기서는 최근 1개월·3개월 동안 어느 쪽이 더 많이 올랐는지(덜 내렸는지)만 비교해요. 지난 흐름일 뿐이라 앞으로도 그럴지는 알 수 없어요."],
     trendUs: ["미국 증시 흐름", "S&P500(미국 대표 500개 회사)과 나스닥(기술주 중심)이 최근 평균 가격보다 위에 있는지로 흐름을 판단해요."]
   };
@@ -793,9 +798,10 @@
       var lines = [
         ["간밤 미국", nq && sp ? "나스닥 " + cpct(nq.changePct) + ", S&P500 " + cpct(sp.changePct) + " " + (sp.changePct + nq.changePct >= 0 ? "올랐어요" : "내렸어요") : "데이터 없음"],
         ["오늘 한국", night.missing ? "데이터 없음" : esc(night.headline)],
-        ["어디가 강해?", leaderSummary() ? esc(leaderSummary()) : "데이터 없음"],
+        ["어디가 강해?", leaderSummary() ? esc(leaderSummary()) : "데이터 없음"]
+      ].concat(levSummary() ? [["레버리지 주의", esc(levSummary())]] : []).concat([
         ["환율", fx ? "1달러 " + num(fx.value, 0) + "원 · " + esc(posPlain(fx.stats.pos1y, "싼", "비싼")) + " (어제보다 " + cpct(fx.changePct) + ")" : "데이터 없음"]
-      ];
+      ]);
       var top = topEvents(3);
       var extra = top.length ? "<b>이번 주 꼭 볼 일정</b><br>" + top.map(function (e) {
         return (e.key ? '<span class="keytag-s">꼭 볼 지표</span> ' : "") + esc(shortDate(e.date)) + (e.time ? " " + e.time : "") + " · " + esc(e.country) + " " + esc(e.title) +
@@ -1459,13 +1465,50 @@
     else say = "1년 중 보통 수준이에요. 급하지 않다면 필요한 만큼 나눠서 바꾸는 방법이 무난해요.";
     return where + ". " + say;
   }
+  /* =====================================================================
+   * 레버리지 ETF 주의 체크 — 지금 출렁임(vol20) + '매일 2배·3배로 따라갔다면' 가상 계산(수수료·이자 제외).
+   * 특정 상품 이름·권유 없음. 기준 RULES.leverage
+   * ===================================================================== */
+  var LEV = DATA.leverage || {};
+  var LEV_KO = { calm: "잔잔해요", normal: "보통이에요", rough: "크게 출렁여요" };
+  var LEV_JOSA = { NDX: { topic: "은", subj: "이" }, SOX: { topic: "는", subj: "가" } }; // 나스닥100(백)·반도체(SOX, 삭스)
+  function levOf(id) { var x = LEV[id]; return x && !x.error && x.vol20 != null && x.x1 != null ? x : null; }
+  function levStage(v) { var R = RULES.leverage; return v < R.calm ? "calm" : v >= R.rough ? "rough" : "normal"; }
+  function dailyMove(vol20) { return vol20 / Math.sqrt(252); } // 하루 평균 출렁임(표준편차, %)
+  function levSummary() { // 1분 요약: 크게 출렁일 때만
+    var xs = ["NDX", "SOX"].map(levOf).filter(function (x) { return x && levStage(x.vol20) === "rough"; });
+    if (!xs.length) return "";
+    var x = xs[xs.length - 1];
+    return xs.map(function (y) { return y.name; }).join("·") + LEV_JOSA[x.id].subj + " 크게 출렁이는 중 → 매일 2배·3배로 따라가는 상품은 지수보다 손실이 더 커질 수 있어요 (3개월 " +
+      x.name + " " + pctText(x.x1, 1) + ", 매일 3배였다면 약 " + pctText(x.x3, 0) + ", 가상 계산)";
+  }
+  function leverageHTML() {
+    var xs = ["NDX", "SOX"].map(function (id) { return { id: id, x: levOf(id), raw: LEV[id] }; });
+    var rows = xs.map(function (o) {
+      var x = o.x;
+      if (!x) return '<li data-lev="' + o.id + '"><span class="k">' + esc(o.raw && o.raw.name || o.id) + '</span><span class="muted">받지 못함</span></li>';
+      var st = levStage(x.vol20);
+      var mood = "<b>" + LEV_KO[st] + "</b> <span class=\"muted\">(최근 20거래일 하루 평균 ±" + num(dailyMove(x.vol20), 1) + "%쯤 움직임, 1년 기준 변동성 " + num(x.vol20, 0) + "%)</span>";
+      var lvCls = st === "rough" ? "down" : "";
+      var ex = x.name + LEV_JOSA[o.id].topic + " 최근 3개월 " + pctText(x.x1, 1) + "였지만, 같은 지수를 매일 2배로 따라갔다면 약 " + pctText(x.x2, 0) + ", 3배였다면 약 " + pctText(x.x3, 0) + "였을 거예요";
+      var vs3 = x.x3 - 3 * x.x1;
+      var gap = Math.abs(vs3) >= 1 ? " (단순히 3배 한 " + pctText(3 * x.x1, 0) + "보다 " + num(Math.abs(vs3), 0) + "%p " + (vs3 < 0 ? "더 나빠요" : "덜 나빠요") + ")" : "";
+      return '<li data-lev="' + o.id + '" data-stage="' + st + '"><span class="k">' + esc(x.name) + '</span><span><span class="' + lvCls + '">' + mood + "</span><br>" +
+        esc(ex + gap) + '<br><span class="muted">' + esc(shortDate(x.from) + " → " + shortDate(x.asOf) + " 실제 일간 수익률로 한 가상 계산") + "</span></span></li>";
+    }).join("");
+    return '<div class="lev"><h2>레버리지 ETF 주의 체크 ' + qBtn("lev") + " " + tmpTag({ src: "yahoo" }) + "</h2>" +
+      '<ul class="lines leader-lines">' + rows + "</ul>" +
+      '<p class="tip"><b>왜 그래요?</b> 2배·3배 상품은 지수의 <b>하루</b> 등락을 배수로 따라가요. 오르내림을 반복하면 지수가 제자리여도 손실이 쌓일 수 있어요. 예: 지수 +10% → −9.1%(제자리)일 때 3배는 +30% → −27.3%로 약 −5.5%.</p>' +
+      '<p class="muted">가상 계산이에요: 수수료·이자·환율은 빼고, 지수의 실제 하루 수익률에 2배·3배를 곱해 이어 붙였어요. 실제 상품 결과와는 다를 수 있어요. 출렁임은 ' +
+      RULES.leverage.calm + "% 미만 잔잔, " + RULES.leverage.rough + "% 이상 크게 출렁임으로 봐요(1년 기준 변동성). 특정 상품을 사라거나 팔라는 뜻이 아니에요.</p></div>";
+  }
   function abroadExtraHTML() {
     var fx = ok("USDKRW"), st = fxCalcState();
     var big = fx && fx.stats && fx.stats.bigMoves != null
       ? "원/달러가 하루에 " + num(fx.stats.bigMovePct, 0) + "% 넘게 움직인 날은 최근 1년(" + fx.stats.days + "거래일) 중 " + fx.stats.bigMoves + "번" + (fx.stats.bigMoves <= fx.stats.days * 0.15 ? "뿐이에요" : "이었어요") + ". 대부분의 날은 조금씩 움직여요."
       : "";
     var chk = fxCheckText(fx);
-    return (chk ? '<p class="tip fx-check"><b>환전 체크</b> ' + esc(chk) + "</p>" : "") +
+    return leverageHTML() + (chk ? '<p class="tip fx-check"><b>환전 체크</b> ' + esc(chk) + "</p>" : "") +
       '<h2>환율 이익·손해 계산기</h2>' +
       '<div class="calc"><label>달러 산 환율<span class="inp"><input id="calcRate" inputmode="decimal" autocomplete="off" placeholder="예: 1,380" value="' + esc(st.rate) + '"><span>원</span></span></label>' +
       '<label>산 달러 금액<span class="inp"><span>$</span><input id="calcUsd" inputmode="decimal" autocomplete="off" placeholder="예: 1,000" value="' + esc(st.usd) + '"></span></label></div>' +
@@ -1492,11 +1535,21 @@
    * ===================================================================== */
   var SECTORS = DATA.sectors || {};
   function stockOk(id) { var s = (DATA.stocks || []).filter(function (x) { return x.id === id; })[0]; return s && s.stats && s.stats.ret1m != null ? s : null; }
-  function retOf(x) { return x && x.stats && x.stats.ret1m != null && x.stats.ret3m != null ? { m1: x.stats.ret1m, m3: x.stats.ret3m } : null; }
+  // 같은 날짜끼리 비교한 수익률(fetch 의 leader 블록: 그룹 공통 마지막 날, 기준 지수의 21·63거래일 전). 없으면 각자 통계로 대신
+  var LEADER = DATA.leader || {};
+  function alignedRet(g, id) {
+    var b = LEADER[g], x = b && !b.error && b.items ? b.items[id] : null;
+    return x && x.m1 != null && x.m3 != null ? { m1: x.m1, m3: x.m3 } : null;
+  }
+  function retOf(x, g, id) {
+    var a = g ? alignedRet(g, id) : null;
+    if (a) return a;
+    return x && x.stats && x.stats.ret1m != null && x.stats.ret3m != null ? { m1: x.stats.ret1m, m3: x.stats.ret3m } : null;
+  }
   function krSemi() {
-    var a = stockOk("005930.KS"), b = stockOk("000660.KS");
-    if (!a || !b || a.stats.ret3m == null || b.stats.ret3m == null) return null;
-    return { m1: (a.stats.ret1m + b.stats.ret1m) / 2, m3: (a.stats.ret3m + b.stats.ret3m) / 2 };
+    var a = retOf(stockOk("005930.KS"), "kr", "005930.KS"), b = retOf(stockOk("000660.KS"), "kr", "000660.KS");
+    if (!a || !b) return null;
+    return { m1: (a.m1 + b.m1) / 2, m3: (a.m3 + b.m3) / 2 };
   }
   function ppText(v) { return sign(v) + num(Math.abs(v), 1) + "%p"; }
   // a 쪽이 b 보다 강했나: state = a | b | same, text = 판정 문구(지난 흐름 사실만). words: a·b·same = 문장, an·bn = 짧은 이름
@@ -1521,7 +1574,7 @@
   }
   function leaderRows() {
     var kospi = ok("KS11"), kosdaq = ok("KQ11"), sox = ok("SOX"), spx = ok("GSPC"), hc = SECTORS.KRHC;
-    var rk = retOf(kospi), rq = retOf(kosdaq), rows = [];
+    var rk = retOf(kospi, "kr", "KS11"), rq = retOf(kosdaq, "kr", "KQ11"), rows = [];
     var size = leadOf(rk, rq, { a: "대형주(코스피) 쪽이 더 강했어요", b: "코스닥(중소형) 쪽이 더 강했어요", same: "대형주·코스닥이 비슷했어요", an: "대형주 쪽", bn: "코스닥 쪽" });
     rows.push({ key: "size", label: "대형주 vs 코스닥", r: size, short: size && { a: "대형주 강세", b: "코스닥 강세", same: "대형주·코스닥 비슷", mixed: "대형주·코스닥 엇갈림" }[size.state],
       detail: size ? retPair("코스피", rk) + " / " + retPair("코스닥", rq) + " → 차이 1개월 " + ppText(size.g1) + " · 3개월 " + ppText(size.g3) +
@@ -1531,12 +1584,12 @@
     rows.push({ key: "semi", label: "반도체 vs 시장", r: semi, short: semi && { a: "반도체가 시장 견인", b: "반도체 외 업종 강세", same: "반도체·시장 비슷", mixed: "반도체 흐름 엇갈림" }[semi.state],
       detail: semi ? retPair("삼성전자·SK하이닉스 평균", rs) + " / " + retPair("코스피", rk) + " → 차이 1개월 " + ppText(semi.g1) + " · 3개월 " + ppText(semi.g3)
         : "삼성전자·SK하이닉스 또는 코스피 데이터를 받지 못했어요" });
-    var rsox = retOf(sox), rspx = retOf(spx);
+    var rsox = retOf(sox, "us", "SOX"), rspx = retOf(spx, "us", "GSPC");
     var us = leadOf(rsox, rspx, { a: "미국도 반도체가 S&P500보다 강했어요", b: "미국은 반도체보다 S&P500 전체가 더 강했어요", same: "미국 반도체와 S&P500이 비슷했어요", an: "반도체 쪽", bn: "S&P500 쪽" });
     rows.push({ key: "us", label: "미국 반도체", r: us, short: null,
       detail: us ? retPair("반도체(SOX)", rsox) + " / " + retPair("S&P500", rspx) + " → 차이 1개월 " + ppText(us.g1) + " · 3개월 " + ppText(us.g3) + " (반도체 " + flowOf(sox) + ")"
         : "미국 반도체·S&P500 데이터를 받지 못했어요" });
-    var rh = hc && !hc.error ? retOf(hc) : null;
+    var rh = hc && !hc.error ? retOf(hc, "kr", "KRHC") : null;
     var bio = leadOf(rh, rk, { a: "바이오(헬스케어)가 시장보다 강했어요", b: "바이오(헬스케어)가 시장보다 약했어요", same: "바이오(헬스케어)와 시장 전체가 비슷했어요", an: "바이오 쪽", bn: "시장 전체 쪽" });
     rows.push({ key: "bio", label: "바이오", r: bio, short: bio && { a: "바이오 강세", b: null, same: null }[bio.state],
       detail: bio ? retPair("KRX 헬스케어", rh) + " / " + retPair("코스피", rk) + " → 차이 1개월 " + ppText(bio.g1) + " · 3개월 " + ppText(bio.g3) +
@@ -1556,7 +1609,14 @@
         return '<li data-lead="' + x.key + '"><span class="k">' + esc(x.label) + "</span><span><b>" + esc(x.r ? x.r.text : "받지 못함") + "</b><br>" +
           '<span class="muted">' + esc(x.detail) + "</span></span></li>";
       }).join("") + "</ul>" +
-      '<p class="muted">차이가 ' + num(RULES.leader.samePp, 0) + "%p 안쪽이면 비슷하다고 봐요. 지난 흐름일 뿐 앞으로도 그렇다는 뜻은 아니고, 특정 종목을 사라는 뜻도 아니에요. 국내 반도체는 삼성전자·SK하이닉스 두 종목의 수익률 평균으로 계산했어요.</p></div>";
+      '<p class="muted">차이가 ' + num(RULES.leader.samePp, 0) + "%p 안쪽이면 비슷하다고 봐요. 지난 흐름일 뿐 앞으로도 그렇다는 뜻은 아니고, 특정 종목을 사라는 뜻도 아니에요. 국내 반도체는 삼성전자·SK하이닉스 두 종목의 수익률 평균으로 계산했어요(배당 조정 가격 기준)." +
+      leaderAsOf() + "</p></div>";
+  }
+  function leaderAsOf() { // 같은 날짜끼리 비교했다는 안내
+    var k = LEADER.kr, u = LEADER.us, xs = [];
+    if (k && !k.error && k.asOf) xs.push("국내 " + shortDate(k.from3m) + "·" + shortDate(k.from1m) + " → " + shortDate(k.asOf));
+    if (u && !u.error && u.asOf) xs.push("미국 " + shortDate(u.from3m) + "·" + shortDate(u.from1m) + " → " + shortDate(u.asOf));
+    return xs.length ? " 비교 기간(3개월·1개월 시작 → 끝, 같은 날짜끼리): " + xs.join(", ") + "." : "";
   }
   function domesticExtraHTML() {
     return leaderHTML() + krFlowHTML();
