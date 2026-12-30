@@ -1292,7 +1292,13 @@
     var d = new Date(ep + KST_MS);
     return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), wd: d.getUTCDay(), h: d.getUTCHours(), mi: d.getUTCMinutes() };
   }
-  function nextSlotAfter(ep) {
+  // 슬롯보다 이만큼(분) 먼저 만든 데이터도 그 슬롯 갱신으로 친다(예약 실행을 앞당겨 두었으므로). 슬롯별 예외는 earlyRunBySlot
+  function earlyMs(hm) {
+    var by = REFRESH_SCHEDULE.earlyRunBySlot || {};
+    return (by[hm] != null ? by[hm] : REFRESH_SCHEDULE.earlyRunMinutes || 0) * 60e3;
+  }
+  // ep 이후의 첫 슬롯. gen 을 주면 gen 시각 데이터가 이미 채운 슬롯(슬롯-early <= gen)은 건너뛴다
+  function nextSlotAfter(ep, gen) {
     var p = kstParts(ep);
     for (var add = 0; add <= 8; add++) {
       var dayStart = Date.UTC(p.y, p.mo, p.d + add) - KST_MS;
@@ -1300,7 +1306,7 @@
       for (var i = 0; i < slots.length; i++) {
         var hm = slots[i].split(":");
         var at = dayStart + (+hm[0] * 60 + +hm[1]) * 60e3;
-        if (at > ep) return { at: at, hm: slots[i], dayOffset: add };
+        if (at > ep && (gen == null || at - earlyMs(slots[i]) > gen)) return { at: at, hm: slots[i], dayOffset: add };
       }
     }
     return null;
@@ -1325,14 +1331,13 @@
     var p = kstParts(g);
     var pad = function (x) { return (x < 10 ? "0" : "") + x; };
     document.getElementById("freshWhen").textContent = (p.mo + 1) + "월 " + p.d + "일(" + WD[p.wd] + ") " + pad(p.h) + ":" + pad(p.mi) + " 기준";
-    var early = (REFRESH_SCHEDULE.earlyRunMinutes || 0) * 60e3;  // 예약 실행을 슬롯보다 앞당겨 두었으므로, 슬롯 조금 전 데이터는 그 슬롯 갱신으로 친다
-    var due = nextSlotAfter(g + early), grace = (REFRESH_SCHEDULE.staleGraceMinutes || 30) * 60e3;
+    var due = nextSlotAfter(g, g), grace = (REFRESH_SCHEDULE.staleGraceMinutes || 30) * 60e3;
     var stale = !!due && now > due.at + grace;
     box.classList.toggle("stale", stale);
     document.getElementById("freshAgo").textContent = stale
       ? " · 갱신이 늦어지고 있어요 (마지막 갱신 " + agoText(now - g) + ")"
       : " · " + agoText(Math.max(0, now - g)) + " 갱신";
-    var nx = nextSlotAfter(Math.max(now, g + early));
+    var nx = nextSlotAfter(Math.max(now, g), g);
     document.getElementById("freshNext").textContent = nx ? "다음 갱신 " + slotLabel(nx, now) + "쯤(최대 1시간 늦을 수 있어요)" : "";
   }
   function renderFreshInfo() {
