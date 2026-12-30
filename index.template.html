@@ -780,7 +780,8 @@
       if (oil && oil.changePct != null && sign < 0 && oil.changePct >= R.oilPct && lastDate(oil) === d) add(oil.changePct / R.oilPct, "유가 급등");
     }
     causes.sort(function (a, b) { return b.w - a.w; });
-    var head = t.name + " " + pctText(m.changePct) + " → ";
+    var td = kstToday(), fresh = m.id === "KS11" ? d === td : d === addDays(td, -1) || d === td;
+    var head = (fresh || !d ? "" : shortDate(d) + " ") + t.name + " " + pctText(m.changePct) + " → ";
     if (!causes.length) return head + "숫자만으로는 뚜렷한 원인이 보이지 않아요. 지표 밖의 소식 때문일 수 있어요";
     return head + causes.slice(0, R.maxCauses).map(function (c) { return c.t; }).join("·") + " 영향일 수 있어요";
   }
@@ -790,6 +791,7 @@
     busy: function (sigs) {
       var S = sigMap(sigs), w = weatherOf(sigs);
       var nq = ok("IXIC"), sp = ok("GSPC"), fx = ok("USDKRW"), night = SIG.night();
+      var today = kstToday(), krClosed = krxClosed(today), usNight = !sp || lastDate(sp) === addDays(today, -1);
       var bits = [];
       if (!S.us.missing) bits.push("미국 증시는 " + TREND_KO[S.us.trend.state]);
       if (!S.fx.missing) bits.push(S.fx.level === "good" ? "달러는 싼 편" : S.fx.level === "caution" ? "달러는 비싼 편" : "환율은 보통");
@@ -801,14 +803,16 @@
         storm: "급하게 움직이기보다 쉬어가는 편이 좋은 날이에요"
       }[w.key];
       var lines = [
-        ["간밤 미국", nq && sp ? "나스닥 " + cpct(nq.changePct) + ", S&P500 " + cpct(sp.changePct) + " " + (sp.changePct + nq.changePct >= 0 ? "올랐어요" : "내렸어요") : "데이터 없음"],
-        ["오늘 한국", night.missing ? "데이터 없음" : esc(night.headline)],
+        [usNight ? "간밤 미국" : "지난 미국장", nq && sp ? "나스닥 " + cpct(nq.changePct) + ", S&P500 " + cpct(sp.changePct) + " " + (sp.changePct + nq.changePct >= 0 ? "올랐어요" : "내렸어요") +
+          (usNight || !lastDate(sp) ? "" : " (" + shortDate(lastDate(sp)) + " 마감)") : "데이터 없음"],
+        krClosed ? ["오늘 한국", "오늘 국내장은 쉬어요 · 다음 거래일 " + shortDate(nextKrxDay(today)) + (night.missing ? "" : " (" + esc(night.short) + ")")]
+          : ["오늘 한국", night.missing ? "데이터 없음" : esc(night.headline)],
         ["어디가 강해?", leaderSummary() ? esc(leaderSummary()) : "데이터 없음"]
       ].concat(levSummary() ? [["레버리지 주의", esc(levSummary())]] : []).concat([
         ["환율", fx ? "1달러 " + num(fx.value, 0) + "원 · " + esc(posPlain(fx.stats.pos1y, "싼", "비싼")) + " (어제보다 " + cpct(fx.changePct) + ")" : "데이터 없음"]
       ]);
       var top = topEvents(3);
-      var extra = top.length ? "<b>이번 주 꼭 볼 일정</b><br>" + top.map(function (e) {
+      var extra = top.length ? "<b>" + (top[0].date <= addDays(calStart(), 6) ? "이번 주" : "다가오는") + " 꼭 볼 일정</b><br>" + top.map(function (e) {
         return (e.key ? '<span class="keytag-s">꼭 볼 지표</span> ' : "") + esc(shortDate(e.date)) + (e.time ? " " + e.time : "") + " · " + esc(e.country) + " " + esc(e.title) +
           (whyOf(e) ? ' <span class="muted">— ' + esc(whyOf(e)) + "</span>" : "");
       }).join("<br>") : "";
@@ -839,7 +843,9 @@
       var why = [S.night, S.krw, S.kr].filter(function (s) { return !s.missing; }).map(function (s) { return s.short; });
       var action = { good: "평소 계획대로 봐도 괜찮은 날이에요", neutral: "뚜렷한 신호는 없는 날이에요",
         caution: "급하게 사고팔기보다 지켜보는 편이 좋은 날이에요" }[lv];
-      return { kicker: "오늘 한국장 점검", head: "오늘 한국장 분위기는 " + mood + (why.length ? " (" + why.join(" · ") + ")" : ""), action: action,
+      var tk = kstToday();
+      if (krxClosed(tk)) action = "오늘 국내장은 쉬어요. 다음 거래일 " + shortDate(nextKrxDay(tk)) + " 전에 다시 확인해 보세요 (아래는 마지막 거래일 기준)";
+      return { kicker: "오늘 한국장 점검", head: (krxClosed(tk) ? "마지막 거래일 기준 한국장 분위기는 " : "오늘 한국장 분위기는 ") + mood + (why.length ? " (" + why.join(" · ") + ")" : ""), action: action,
         icon: lv, iconLevel: lv, lines: [], extra: "" };
     },
     safe: function (sigs) {
@@ -997,12 +1003,17 @@
   }
   var calMed = !!store.get("calMed", false);
   var calOpen = store.get("calOpen", true) !== false;
+  // 이번 주 월요일(KST). 데이터가 지난주에 만들어졌어도(예: 해 바뀜 주말 뒤 갱신 실패) 지난주 일정을 '이번 주'로 보여주지 않게
+  function calStart() {
+    var t = kstToday(), mon = addDays(t, -((new Date(t + "T00:00:00Z").getUTCDay() + 6) % 7));
+    return CAL.weekStart && CAL.weekStart > mon ? CAL.weekStart : mon;
+  }
   function windowEvents() {
-    var start = CAL.weekStart || kstToday(), end = addDays(start, 13);
+    var start = calStart(), end = addDays(start, 13);
     return (CAL.events || []).filter(function (e) { return e.date >= start && e.date <= end; });
   }
   function topEvents(n) {
-    var end = addDays(CAL.weekStart || kstToday(), 6);
+    var end = addDays(calStart(), 6);
     var xs = (CAL.events || []).filter(function (e) { return e.impact === "high" && !isPast(e) && e.date <= end; });
     if (!xs.length) xs = (CAL.events || []).filter(function (e) { return e.impact === "high" && !isPast(e); });
     // 꼭 볼 지표(미국 CPI·PCE·비농업고용·GDP)를 먼저
@@ -1023,6 +1034,8 @@
     return (CAL.events || []).filter(function (e) { return e.impact === "holiday" && e.kind === kind && e.date === d; })[0];
   }
   function nextWeekday(d) { var x = addDays(d, 1); while (/[토일]/.test(wdOf(x))) x = addDays(x, 1); return x; }
+  function krxClosed(d) { return /[토일]/.test(wdOf(d)) || !!holidayOn("krx_holiday", d); }
+  function nextKrxDay(d) { var x = addDays(d, 1); for (var i = 0; i < 15 && krxClosed(x); i++) x = addDays(x, 1); return x; }
   function holidayNotes() {
     var t = kstToday(), hm = kstNowHM(), n = nextWeekday(t), out = [];
     var when = n === addDays(t, 1) ? "내일" : wdOf(n) + "요일(" + +n.slice(5, 7) + "/" + +n.slice(8, 10) + ")";
@@ -1042,13 +1055,13 @@
     return out;
   }
   /* 장 시간 안내(1분 요약 맨 위 한 줄): 한국장 시간이 평소와 다른 날(KRX 공식 공시·넥스트레이드 공지).
-     직전 평일 저녁 18시(주말·휴일은 종일)부터 그날 장 마감까지 보여준다 */
+     직전 거래일 저녁 18시(주말·휴일은 종일)부터 그날 장 마감까지 보여준다 */
   function hoursNotes() {
     var t = kstToday(), hm = kstNowHM(), out = [];
     (CAL.events || []).forEach(function (e) {
       if (e.kind !== "krx_hours" || !e.easy) return;
       var today = e.date === t && hm < (e.close || "15:30");
-      var before = e.date > t && nextWeekday(t) === e.date && (hm >= "18:00" || /[토일]/.test(wdOf(t)) || holidayOn("krx_holiday", t));
+      var before = e.date > t && nextKrxDay(t) === e.date && (hm >= "18:00" || krxClosed(t));
       if (today) out.push("오늘 " + e.easy);
       else if (before) out.push(shortDate(e.date) + " " + e.easy);
     });
@@ -1104,7 +1117,7 @@
     var nx = [fomc ? "다음 FOMC " + shortDate(fomc.date) + (fomc.time ? " " + fomc.time : "") : "다음 FOMC 일정 확인 중"];
     nx.push(bok ? "다음 금통위 " + shortDate(bok.date) : "다음 금통위 일정 확인 중");
     html += '<div class="cal-next">' + nx.join(" · ") + "</div>";
-    var pend = pendingSchedules(addDays(CAL.weekStart || kstToday(), 13));
+    var pend = pendingSchedules(addDays(calStart(), 13));
     if (pend.length) html += '<p class="muted">' + esc(pend.join(" · ")) + "</p>";
     html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). “시간 변경”은 한국장 여는 시간이 평소와 다른 날이에요(한국거래소·넥스트레이드 공식 안내). “세금”은 국세청 안내·법령에 나온 날짜만 알려드려요(줄마다 출처, 세무 상담이 아니에요). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
     body.innerHTML = html;
@@ -1851,10 +1864,11 @@
     }).join("") + "</div>";
   }
   function meetingListHTML(list, resFn) {
-    var now = Date.now();
+    var now = Date.now(), prevY = String(kstParts(now).y);
     return '<ul class="meets">' + list.map(function (m) {
-      var past = meetEpoch(m) + (m.time ? 0 : 864e5) <= now;
-      return '<li class="' + (past ? "past" : "") + '"><span class="md">' + esc(meetLabel(m)) + "</span>" +
+      var past = meetEpoch(m) + (m.time ? 0 : 864e5) <= now, y = m.date.slice(0, 4), yl = y !== prevY ? y + "년 " : "";
+      prevY = y;
+      return '<li class="' + (past ? "past" : "") + '"><span class="md">' + esc(yl + meetLabel(m)) + "</span>" +
         (m.sep ? '<span class="sep-tag">점도표 나오는 회의</span>' : "") +
         (past ? '<span class="muted">' + esc(resFn(m).replace("결과: ", "")) + "</span>" : '<span class="muted">' + ddayText(ddayOf(m)) + "</span>") + "</li>";
     }).join("") + (nextMeeting(list) ? "" : '<li><span class="md">다음 회의</span><span class="muted">일정 확인 중</span></li>') + "</ul>";
