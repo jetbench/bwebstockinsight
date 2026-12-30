@@ -4,13 +4,17 @@
   "fomc": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (2026-12-22 확인, 2026-12-30 재확인: 2027 FOMC Meetings 8회(1/26-27, 3/16-17*, 4/27-28, 6/8-9*, 7/27-28, 9/14-15*, 10/26-27, 11/16-17*) + 'A two-day meeting is scheduled for January 25-26, 2028'. Last Update: December 09, 2026. 각 회의 둘째 날 14:00 ET 성명 발표가 관례. 회의 날짜는 직전 회의에서 확정되기 전까지 잠정)",
   "bok": "https://www.bok.or.kr/portal/bbs/B0000502/view.do?menuNo=201265&nttId=11066075 (한국은행 보도자료 공보 2026-10-25호, 2026-10-29, '2027년 금융통화위원회 정기회의 개최 및 의사록 공개 예정일정' PDF에서 통화정책방향 결정회의만)",
   "bokRate": "https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643 (한국은행 '한국은행 기준금리 추이', 2026-12-22 확인)",
-  "bls": "https://www.bls.gov/schedule/news_release/cpi.htm · https://www.bls.gov/schedule/news_release/empsit.htm · https://www.bls.gov/schedule/news_release/ppi.htm (미국 노동통계국 공식 발표 일정, 2026-12-22 확인 — bls.gov 가 스크립트 접근을 막아 web.archive.org 의 2026-12-18~20 저장본으로 읽음. 발표 시각 08:30 ET)"
+  "bls": "https://www.bls.gov/schedule/news_release/cpi.htm · https://www.bls.gov/schedule/news_release/empsit.htm · https://www.bls.gov/schedule/news_release/ppi.htm (미국 노동통계국 공식 발표 일정, 2026-12-22 확인 — bls.gov 가 스크립트 접근을 막아 web.archive.org 의 2026-12-18~20 저장본으로 읽음. 발표 시각 08:30 ET)",
+  "nyse": "https://www.nyse.com/markets/hours-calendars (뉴욕증권거래소 공식 'Holidays & Trading Hours', 2026-12-30 확인: 'All NYSE markets observe U.S. holidays as listed below for 2027, 2028, and 2029.' 2027 휴장 10일(1/1, 1/18, 2/15, 3/26, 5/31, 6/18, 7/5, 9/6, 11/25, 12/24) + 조기 폐장 'Each market will close early at 1:00 p.m. ... on Friday, November 26, 2027'. 날짜는 미국 현지(ET) 기준)",
+  "krx": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp (한국거래소 KRX 정보데이터시스템 '휴장일' 공식 조회, 2026-12-30 확인: 한국거래소 2027년 휴장일 16일 + 2026-12-31 연말휴장일)"
  },
  "_coverage_comment": "출처별로 공식 일정을 어디까지 확인했는지(이 날짜까지 빠짐없이 넣었음). 이 날짜 뒤는 화면에 '일정 확인 중'으로 나온다. 새해 일정을 넣으면 같이 고친다. BEA 는 공식 JSON 의 마지막 날짜를 자동으로 쓴다.",
  "coverage": {
   "bls": "2027-12-31",
   "fomc": "2028-01-26",
-  "bok": "2027-12-31"
+  "bok": "2027-12-31",
+  "nyse": "2027-12-31",
+  "krx": "2027-12-31"
  },
  "events": [
   {
@@ -61,6 +65,40 @@
    "refMonth": "2026-11"
   },
   {
+   "date": "2026-12-31",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 연말 휴장일",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "연말 휴장일"
+  },
+  {
+   "date": "2027-01-01",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 새해 첫날",
+   "titleEn": "New Year's Day",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "새해 첫날"
+  },
+  {
+   "date": "2027-01-01",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 신정",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "신정"
+  },
+  {
    "date": "2027-01-08",
    "time": "08:30",
    "tz": "America/New_York",
@@ -107,6 +145,18 @@
    "refMonth": "2026-12"
   },
   {
+   "date": "2027-01-18",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 마틴 루서 킹 데이",
+   "titleEn": "Martin Luther King, Jr. Day",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "마틴 루서 킹 데이"
+  },
+  {
    "date": "2027-01-27",
    "time": "14:00",
    "tz": "America/New_York",
@@ -128,6 +178,28 @@
    "kind": "bls_emp",
    "key": true,
    "refMonth": "2027-01"
+  },
+  {
+   "date": "2027-02-08",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 설날",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "설날"
+  },
+  {
+   "date": "2027-02-09",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 설날(대체휴일)",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "설날(대체휴일)"
   },
   {
    "date": "2027-02-11",
@@ -154,6 +226,18 @@
    "refMonth": "2027-01"
   },
   {
+   "date": "2027-02-15",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 대통령의 날",
+   "titleEn": "Washington's Birthday",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "대통령의 날"
+  },
+  {
    "date": "2027-02-25",
    "time": null,
    "tz": "Asia/Seoul",
@@ -162,6 +246,17 @@
    "impact": "high",
    "source": "bok",
    "kind": "bok"
+  },
+  {
+   "date": "2027-03-01",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 삼일절",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "삼일절"
   },
   {
    "date": "2027-03-05",
@@ -209,6 +304,18 @@
    "source": "fomc",
    "sep": true,
    "kind": "fomc"
+  },
+  {
+   "date": "2027-03-26",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 성금요일",
+   "titleEn": "Good Friday",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "성금요일"
   },
   {
    "date": "2027-04-02",
@@ -268,6 +375,28 @@
    "kind": "fomc"
   },
   {
+   "date": "2027-05-03",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 노동절(대체휴일)",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "노동절(대체휴일)"
+  },
+  {
+   "date": "2027-05-05",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 어린이날",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "어린이날"
+  },
+  {
    "date": "2027-05-07",
    "time": "08:30",
    "tz": "America/New_York",
@@ -304,6 +433,17 @@
    "refMonth": "2027-04"
   },
   {
+   "date": "2027-05-13",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 석가탄신일",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "석가탄신일"
+  },
+  {
    "date": "2027-05-27",
    "time": null,
    "tz": "Asia/Seoul",
@@ -312,6 +452,18 @@
    "impact": "high",
    "source": "bok",
    "kind": "bok"
+  },
+  {
+   "date": "2027-05-31",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 메모리얼 데이",
+   "titleEn": "Memorial Day",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "메모리얼 데이"
   },
   {
    "date": "2027-06-04",
@@ -361,6 +513,18 @@
    "refMonth": "2027-05"
   },
   {
+   "date": "2027-06-18",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 준틴스(대체 휴일)",
+   "titleEn": "Juneteenth National Independence Day (observed)",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "준틴스(대체 휴일)"
+  },
+  {
    "date": "2027-07-02",
    "time": "08:30",
    "tz": "America/New_York",
@@ -371,6 +535,18 @@
    "kind": "bls_emp",
    "key": true,
    "refMonth": "2027-06"
+  },
+  {
+   "date": "2027-07-05",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 독립기념일(대체 휴일)",
+   "titleEn": "Independence Day (observed)",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "독립기념일(대체 휴일)"
   },
   {
    "date": "2027-07-14",
@@ -405,6 +581,17 @@
    "kind": "bls_ppi",
    "key": false,
    "refMonth": "2027-06"
+  },
+  {
+   "date": "2027-07-19",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 제헌절(대체휴일)",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "제헌절(대체휴일)"
   },
   {
    "date": "2027-07-28",
@@ -454,6 +641,17 @@
    "refMonth": "2027-07"
   },
   {
+   "date": "2027-08-16",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 광복절(대체휴일)",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "광복절(대체휴일)"
+  },
+  {
    "date": "2027-08-26",
    "time": null,
    "tz": "Asia/Seoul",
@@ -474,6 +672,18 @@
    "kind": "bls_emp",
    "key": true,
    "refMonth": "2027-08"
+  },
+  {
+   "date": "2027-09-06",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 노동절",
+   "titleEn": "Labor Day",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "노동절"
   },
   {
    "date": "2027-09-10",
@@ -500,6 +710,17 @@
    "refMonth": "2027-08"
   },
   {
+   "date": "2027-09-14",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 추석",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "추석"
+  },
+  {
    "date": "2027-09-15",
    "time": "14:00",
    "tz": "America/New_York",
@@ -509,6 +730,39 @@
    "source": "fomc",
    "sep": true,
    "kind": "fomc"
+  },
+  {
+   "date": "2027-09-15",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 추석",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "추석"
+  },
+  {
+   "date": "2027-09-16",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 추석",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "추석"
+  },
+  {
+   "date": "2027-10-04",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 개천절(대체휴일)",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "개천절(대체휴일)"
   },
   {
    "date": "2027-10-08",
@@ -521,6 +775,17 @@
    "kind": "bls_emp",
    "key": true,
    "refMonth": "2027-09"
+  },
+  {
+   "date": "2027-10-11",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 한글날(대체휴일)",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "한글날(대체휴일)"
   },
   {
    "date": "2027-10-14",
@@ -625,6 +890,32 @@
    "kind": "bok"
   },
   {
+   "date": "2027-11-25",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 추수감사절",
+   "titleEn": "Thanksgiving Day",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "추수감사절"
+  },
+  {
+   "date": "2027-11-26",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 일찍 마감 — 추수감사절 다음 날(현지 오후 1시, 한국시간 11/27 새벽 3시)",
+   "titleEn": "Early close 1:00 p.m. ET (day after Thanksgiving)",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_early",
+   "holidayName": "추수감사절 다음 날",
+   "closeLocal": "13:00",
+   "closeKst": "03:00"
+  },
+  {
    "date": "2027-12-03",
    "time": "08:30",
    "tz": "America/New_York",
@@ -659,6 +950,40 @@
    "kind": "bls_ppi",
    "key": false,
    "refMonth": "2027-11"
+  },
+  {
+   "date": "2027-12-24",
+   "time": null,
+   "tz": "America/New_York",
+   "country": "미국",
+   "title": "미국 증시 휴장 — 크리스마스(대체 휴일)",
+   "titleEn": "Christmas Day (observed)",
+   "impact": "holiday",
+   "source": "nyse",
+   "kind": "nyse_holiday",
+   "holidayName": "크리스마스(대체 휴일)"
+  },
+  {
+   "date": "2027-12-27",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 성탄절(대체휴일)",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "성탄절(대체휴일)"
+  },
+  {
+   "date": "2027-12-31",
+   "time": null,
+   "tz": "Asia/Seoul",
+   "country": "한국",
+   "title": "국내 증시 휴장 — 연말 휴장일",
+   "impact": "holiday",
+   "source": "krx",
+   "kind": "krx_holiday",
+   "holidayName": "연말 휴장일"
   },
   {
    "date": "2028-01-26",
@@ -708,5 +1033,6 @@
     "rate": 3.25
    }
   ]
- }
+ },
+ "_holiday_comment": "impact 'holiday' 는 휴장일·조기 폐장(경제 일정 탭에 회색, 1분 요약 맨 위 한 줄). date 는 그 거래소 현지 날짜. 미국 휴장일 D 는 한국시간 D 밤~D+1 새벽 미국장이 없다는 뜻. 조기 폐장은 closeLocal(현지 마감 시각)을 함께 적는다."
 }

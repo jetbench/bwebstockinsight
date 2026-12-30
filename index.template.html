@@ -173,7 +173,12 @@
   .ev .nums { grid-column: 2; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
   .ev .nums b { color: var(--text); }
   .ev.past { opacity: .45; }
+  .ev.holiday, .ev.holiday .t { color: var(--sub); }
   .ev.holiday .n { font-weight: 500; color: var(--sub); }
+  .ev .hol { font-size: 11px; font-weight: 700; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--chip); color: var(--sub); }
+  /* 1분 요약 맨 위 휴장 안내 한 줄(회색) */
+  .hol-line { margin: -2px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--chip); color: var(--sub); font-size: 14px; font-weight: 600; }
+  .hol-line b { color: var(--text); }
   .cal-next { margin-top: 10px; font-size: 13px; color: var(--sub); }
   .muted { color: var(--sub); font-size: 13px; }
 
@@ -875,7 +880,9 @@
     var lens = LENS_BY[currentLens];
     var sigs = sigOrder(lens).map(function (k) { return SIG[k](); });
     var c = CONCLUDE[lens.id](sigs);
+    var hol = lens.id === "busy" ? holidayNotes() : [];
     document.getElementById("verdict").innerHTML =
+      (hol.length ? '<div class="hol-line" role="note"><b>휴장 안내</b> ' + hol.map(esc).join(" · ") + "</div>" : "") +
       '<div class="verdict"><div class="icon ' + c.iconLevel + '">' + ICONS[c.icon] + "</div>" +
       '<div><div class="kicker">' + esc(c.kicker) + '</div><div class="head">' + esc(c.head) + "</div></div></div>" +
       '<div class="action"><b>' + esc(c.actionLabel || "그래서?") + "</b> " + esc(c.action) + "</div>" +
@@ -979,12 +986,35 @@
     return xs.slice(0, n);
   }
   // 공식 일정을 어디까지 확인했는지(CAL.coverage: 출처별 마지막 확인 날짜). 보여주는 기간이 그 뒤로 넘어가면 '일정 확인 중'
-  var COVER_LABEL = { bls: "미국 물가·고용(BLS)", bea: "미국 GDP·PCE(BEA)", fomc: "FOMC", bok: "금통위" };
+  var COVER_LABEL = { bls: "미국 물가·고용(BLS)", bea: "미국 GDP·PCE(BEA)", fomc: "FOMC", bok: "금통위", nyse: "미국 증시 휴장일(NYSE)", krx: "국내 증시 휴장일(KRX)" };
   function pendingSchedules(end) {
     var cv = CAL.coverage || {}, out = [];
     Object.keys(COVER_LABEL).forEach(function (k) {
       if (cv[k] && cv[k] < end) out.push(COVER_LABEL[k] + " " + shortDate(addDays(cv[k], 1)) + " 이후 일정 확인 중");
     });
+    return out;
+  }
+  /* 휴장 안내(1분 요약 맨 위 한 줄): NYSE·KRX 공식 휴장일·조기 폐장. 미국 휴장일 D = 한국시간 D 밤~D+1 새벽 미국장 없음 */
+  function holidayOn(kind, d) {
+    return (CAL.events || []).filter(function (e) { return e.impact === "holiday" && e.kind === kind && e.date === d; })[0];
+  }
+  function nextWeekday(d) { var x = addDays(d, 1); while (/[토일]/.test(wdOf(x))) x = addDays(x, 1); return x; }
+  function holidayNotes() {
+    var t = kstToday(), hm = kstNowHM(), n = nextWeekday(t), out = [];
+    var when = n === addDays(t, 1) ? "내일" : wdOf(n) + "요일(" + +n.slice(5, 7) + "/" + +n.slice(8, 10) + ")";
+    var nm = function (e) { return e.holidayName ? " (" + e.holidayName.replace(/\((.*)\)/, " $1") + ")" : ""; };
+    var y = holidayOn("nyse_holiday", addDays(t, -1));
+    if (y && hm < "12:00") out.push("간밤 미국장은 쉬었어요" + nm(y) + ". 미국 숫자는 그 전 거래일 그대로예요");
+    var us = holidayOn("nyse_holiday", t), early = holidayOn("nyse_early", t);
+    if (us) out.push("오늘 밤 미국장은 쉬어요" + nm(us));
+    else if (early) out.push("오늘 밤 미국장은 일찍 끝나요(한국시간 내일 새벽 " + +(early.closeKst || "03").slice(0, 2) + "시)");
+    var kr = holidayOn("krx_holiday", t);
+    if (kr) out.push("오늘 국내장은 쉬어요" + nm(kr));
+    var krN = holidayOn("krx_holiday", n);
+    if (krN) out.push(when + " 국내장 휴장" + nm(krN));
+    var usN = holidayOn("nyse_holiday", n), earlyN = holidayOn("nyse_early", n);
+    if (usN) out.push(when + " 밤 미국장은 쉬어요" + nm(usN));
+    else if (earlyN) out.push(when + " 밤 미국장은 일찍 끝나요");
     return out;
   }
   function nextOf(re) {
@@ -1016,7 +1046,8 @@
         byDay[d].forEach(function (e) {
           var nums = [];
           if (e.actual) nums.push("발표 <b>" + esc(e.actual) + "</b>");
-          var imp = e.impact === "high" ? '<span class="imp high">높음</span>' : e.impact === "medium" ? '<span class="imp medium">중간</span>' : "";
+          var imp = e.impact === "high" ? '<span class="imp high">높음</span>' : e.impact === "medium" ? '<span class="imp medium">중간</span>' :
+            e.impact === "holiday" ? '<span class="hol">' + (e.kind === "nyse_early" ? "일찍 마감" : "휴장") + "</span>" : "";
           html += '<div class="ev' + (isPast(e) ? " past" : "") + (e.impact === "holiday" ? " holiday" : "") + (e.key ? " key" : "") + '">' +
             '<span class="t">' + (e.time || "종일") + "</span>" +
             '<span>' + (e.key ? '<span class="keytag">꼭 볼 지표</span>' : "") + '<span class="c">' + esc(e.country) + '</span><span class="n" title="' + esc(e.titleEn || "") + '">' + esc(e.title) + "</span>" + imp + "</span>" +
@@ -1032,7 +1063,7 @@
     html += '<div class="cal-next">' + nx.join(" · ") + "</div>";
     var pend = pendingSchedules(addDays(CAL.weekStart || kstToday(), 13));
     if (pend.length) html += '<p class="muted">' + esc(pend.join(" · ")) + "</p>";
-    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
+    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
     body.innerHTML = html;
   }
   document.getElementById("calMedBtn").addEventListener("click", function () { calMed = !calMed; store.set("calMed", calMed); renderCal(); });

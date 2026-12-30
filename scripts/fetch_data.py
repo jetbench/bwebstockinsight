@@ -398,12 +398,14 @@ def load_manual():
             d, t = k.strftime("%Y-%m-%d"), k.strftime("%H:%M")
         src = raw.get("_sources", {}).get(e.get("source"), e.get("source", "manual"))
         out.append({
-            "date": d, "time": t, "country": e["country"], "title": e["title"], "titleEn": "",
+            "date": d, "time": t, "country": e["country"], "title": e["title"], "titleEn": e.get("titleEn", ""),
             "impact": e.get("impact", "high"), "actual": None,
             "key": bool(e.get("key", False)), "kind": e.get("kind"), "sep": bool(e.get("sep", False)),
             "localDate": e["date"], "refMonth": e.get("refMonth"),
             "source": BLS_PAGES.get(e.get("kind")) or src.split(" ")[0],
         })
+        if e.get("impact") == "holiday":  # 휴장일·조기 폐장(NYSE·KRX 공식)
+            out[-1].update({"holidayName": e.get("holidayName"), "closeKst": e.get("closeKst")})
     return out
 
 
@@ -531,7 +533,7 @@ def fetch_calendar():
     evs.sort(key=lambda e: (e["date"], e["time"] or "00:00"))
     cal["events"] = evs
     print(f"  일정: BEA {len(bea)}건 중 {len([e for e in evs if e['kind'] and e['kind'].startswith('bea')])}건, "
-          f"수동(BLS·FOMC·금통위) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
+          f"수동(BLS·FOMC·금통위·휴장일) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
     return cal
 
 
@@ -601,6 +603,10 @@ def build_sources(records, policy, calendar, tsy_err):
                         (f" (수치 받은 시각 {calendar.get('actualsAt')})" if calendar.get("actualsAt") else "")})
     out.append({"what": "GDP·PCE 발표일", "name": "미국 경제분석국(U.S. Bureau of Economic Analysis, BEA)",
                 "url": BEA_PAGE, "temp": False})
+    out.append({"what": "미국 증시 휴장일·조기 폐장", "name": "뉴욕증권거래소(NYSE) Holidays & Trading Hours",
+                "url": "https://www.nyse.com/markets/hours-calendars", "temp": False})
+    out.append({"what": "국내 증시 휴장일", "name": "한국거래소(KRX) 휴장일",
+                "url": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp", "temp": False})
     if yahoo:
         out.append({"what": "지수·환율·원자재·VIX·비트코인·관심 종목" + (" (미국 국채 금리 포함)" if tsy_err else ""),
                     "name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "temp": True,
