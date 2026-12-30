@@ -733,6 +733,10 @@ def build_sources(records, policy, calendar, tsy_err):
                 "url": BEA_PAGE, "temp": False})
     out.append({"what": "세금 일정(해외주식 양도소득세 신고 기간)", "name": "국세청",
                 "url": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7708&mi=2307", "temp": False})
+    out.append({"what": "세금 일정(연말정산 간소화 서비스 개통 예정일)", "name": "국세청 보도자료(2026-12-16)",
+                "url": "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2201&bbsId=1028&nttSn=1356780", "temp": False})
+    out.append({"what": "세금 일정(연금계좌 세액공제 납입 기준: 과세기간 1/1~12/31)", "name": "국가법령정보센터 소득세법 제59조의3·제5조",
+                "url": "https://www.law.go.kr/법령/소득세법/제59조의3", "temp": False})
     out.append({"what": "미국 증시 휴장일·조기 폐장", "name": "뉴욕증권거래소(NYSE) Holidays & Trading Hours",
                 "url": "https://www.nyse.com/markets/hours-calendars", "temp": False})
     out.append({"what": "국내 증시 휴장일", "name": "한국거래소(KRX) 휴장일",

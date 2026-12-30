@@ -176,6 +176,7 @@
   .ev.holiday, .ev.holiday .t { color: var(--sub); }
   .ev.holiday .n { font-weight: 500; color: var(--sub); }
   .ev .tax { font-size: 11px; font-weight: 700; margin-left: 6px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--sub); color: var(--sub); }
+  .ev .src { grid-column: 2; font-size: 12px; color: var(--sub); overflow-wrap: anywhere; }
   .ev .hol { font-size: 11px; font-weight: 700; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--chip); color: var(--sub); }
   /* 1분 요약 맨 위 휴장 안내 한 줄(회색) */
   .hol-line { margin: -2px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--chip); color: var(--sub); font-size: 14px; font-weight: 600; }
@@ -468,6 +469,7 @@
   function dir(v) { return v > 0 ? "up" : v < 0 ? "down" : "flat"; }
   function sign(v) { return v > 0 ? "+" : v < 0 ? "−" : ""; }
   function arrow(v) { return v > 0 ? "▲" : v < 0 ? "▼" : "−"; }
+  function rnd(v, d) { return Number(Number(v).toFixed(d)); } // 화면에 보이는 반올림 값(차이는 이 값끼리 계산해 숫자와 문구를 맞춘다)
   function pctText(p, d) { return p == null ? "—" : sign(p) + num(Math.abs(p), d == null ? 2 : d) + "%"; }
   function bpText(v) { return v == null ? "—" : sign(v) + num(Math.abs(v * 100), 0) + "bp"; }
   function cpct(p, d) { return '<span class="' + dir(p) + '">' + pctText(p, d) + "</span>"; }
@@ -1071,7 +1073,8 @@
             '<span class="t">' + (e.time || "종일") + "</span>" +
             '<span>' + (e.key ? '<span class="keytag">꼭 볼 지표</span>' : "") + '<span class="c">' + esc(e.country) + '</span><span class="n" title="' + esc(e.titleEn || "") + '">' + esc(e.title) + "</span>" + imp + "</span>" +
             (nums.length ? '<span class="nums">' + nums.join(" · ") + "</span>" : "") +
-            (whyOf(e) && e.impact !== "holiday" && e.impact !== "tax" ? '<span class="why">왜 중요? ' + esc(whyOf(e)) + "</span>" : "") + "</div>";
+            (whyOf(e) && e.impact !== "holiday" && e.impact !== "tax" ? '<span class="why">왜 중요? ' + esc(whyOf(e)) + "</span>" : "") +
+            (e.impact === "tax" && /^https:\/\//.test(e.source || "") ? '<a class="src" href="' + esc(e.source) + '" target="_blank" rel="noopener">출처: ' + esc(e.source.indexOf("law.go.kr") > 0 ? "국가법령정보센터(소득세법)" : "국세청") + "</a>" : "") + "</div>";
         });
         html += "</div>";
       });
@@ -1082,7 +1085,7 @@
     html += '<div class="cal-next">' + nx.join(" · ") + "</div>";
     var pend = pendingSchedules(addDays(CAL.weekStart || kstToday(), 13));
     if (pend.length) html += '<p class="muted">' + esc(pend.join(" · ")) + "</p>";
-    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). “세금”은 국세청이 안내한 신고 기간이에요(세무 상담이 아니에요). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
+    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). “세금”은 국세청 안내·법령에 나온 날짜만 알려드려요(줄마다 출처, 세무 상담이 아니에요). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
     body.innerHTML = html;
   }
   document.getElementById("calMedBtn").addEventListener("click", function () { calMed = !calMed; store.set("calMed", calMed); renderCal(); });
@@ -1491,7 +1494,7 @@
       var mood = "<b>" + LEV_KO[st] + "</b> <span class=\"muted\">(최근 20거래일 하루 평균 ±" + num(dailyMove(x.vol20), 1) + "%쯤 움직임, 1년 기준 변동성 " + num(x.vol20, 0) + "%)</span>";
       var lvCls = st === "rough" ? "down" : "";
       var ex = x.name + LEV_JOSA[o.id].topic + " 최근 3개월 " + pctText(x.x1, 1) + "였지만, 같은 지수를 매일 2배로 따라갔다면 약 " + pctText(x.x2, 0) + ", 3배였다면 약 " + pctText(x.x3, 0) + "였을 거예요";
-      var vs3 = x.x3 - 3 * x.x1;
+      var vs3 = rnd(x.x3, 0) - rnd(3 * x.x1, 0); // 보이는 두 숫자(정수 %)의 차이
       var gap = Math.abs(vs3) >= 1 ? " (단순히 3배 한 " + pctText(3 * x.x1, 0) + "보다 " + num(Math.abs(vs3), 0) + "%p " + (vs3 < 0 ? "더 나빠요" : "덜 나빠요") + ")" : "";
       return '<li data-lev="' + o.id + '" data-stage="' + st + '"><span class="k">' + esc(x.name) + '</span><span><span class="' + lvCls + '">' + mood + "</span><br>" +
         esc(ex + gap) + '<br><span class="muted">' + esc(shortDate(x.from) + " → " + shortDate(x.asOf) + " 실제 일간 수익률로 한 가상 계산") + "</span></span></li>";
@@ -1555,7 +1558,8 @@
   // a 쪽이 b 보다 강했나: state = a | b | same, text = 판정 문구(지난 흐름 사실만). words: a·b·same = 문장, an·bn = 짧은 이름
   function leadOf(a, b, words) {
     if (!a || !b) return null;
-    var T = RULES.leader.samePp, g1 = a.m1 - b.m1, g3 = a.m3 - b.m3;
+    // 차이는 화면에 보이는 소수 1자리 수익률끼리 뺀 값(예: +0.9% − +0.0% = +0.9%p), 판정도 같은 값으로
+    var T = RULES.leader.samePp, g1 = rnd(rnd(a.m1, 1) - rnd(b.m1, 1), 1), g3 = rnd(rnd(a.m3, 1) - rnd(b.m3, 1), 1);
     var s1 = Math.abs(g1) < T ? 0 : g1 > 0 ? 1 : -1, s3 = Math.abs(g3) < T ? 0 : g3 > 0 ? 1 : -1;
     var state, text;
     if (!s1 && !s3) { state = "same"; text = words.same; }
