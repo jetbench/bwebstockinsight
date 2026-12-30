@@ -7,6 +7,7 @@
   "bls": "https://www.bls.gov/schedule/news_release/cpi.htm · https://www.bls.gov/schedule/news_release/empsit.htm · https://www.bls.gov/schedule/news_release/ppi.htm (미국 노동통계국 공식 발표 일정, 2026-12-22 확인 — bls.gov 가 스크립트 접근을 막아 web.archive.org 의 2026-12-18~20 저장본으로 읽음. 발표 시각 08:30 ET)",
   "nyse": "https://www.nyse.com/markets/hours-calendars (뉴욕증권거래소 공식 'Holidays & Trading Hours', 2026-12-30 확인: 'All NYSE markets observe U.S. holidays as listed below for 2027, 2028, and 2029.' 2027 휴장 10일(1/1, 1/18, 2/15, 3/26, 5/31, 6/18, 7/5, 9/6, 11/25, 12/24) + 조기 폐장 'Each market will close early at 1:00 p.m. ... on Friday, November 26, 2027'. 날짜는 미국 현지(ET) 기준)",
   "krx": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp (한국거래소 KRX 정보데이터시스템 '휴장일' 공식 조회, 2026-12-30 확인: 한국거래소 2027년 휴장일 16일 + 2026-12-31 연말휴장일)",
+  "krx_hours": "https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm (한국거래소 KIND 기타시장안내 2026-12-17, 2026-12-31 확인: '2027년 연초 개장일(1.4, 월) : 증시 개장식에 따른 매매거래시간 임시변경', '정규장*은 개장시각만 1시간 연기 : 10:00~15:30', '장개시전 시간외시장*은 거래시간을 1시간 순연', '장종료후 시간외시장*은 현행과 동일') · https://www.nextrade.co.kr/menu/notice/view.do?pageIndex=1&scNttNo=49&scBbsKndCode=notice&scNttCl=general (넥스트레이드 공지 2026-12-17 '2026년 연말 시장운영 일정 및 2027년 연초 개장일(1.4) 매매거래시간 안내', 2026-12-31 확인: '프리마켓은 운영하지 않으며, 메인마켓과 대량·바스켓매매시장 모두 10:00:30에 시작하고 종료시각은 현행과 같음')",
   "nts": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7708&mi=2307 (국세청 '양도소득세 법정 신고기한', 2026-12-31 확인: 주식 확정 '양도일이 속하는 연도의 다음연도 5.1 ~ 5.31일까지 (국외주식, 파생상품 포함)', 국외주식은 예정신고 면제, '신고·납부 기한이 토요일·일요일·공휴일·근로자의 날인 경우 그 날의 다음 날을 기한으로 함'. 2027-05-31 은 월요일이라 그대로 기한) · https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7707 (국세청 '양도소득세' 안내, 기본공제 250만원)",
   "nts_ye": "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2201&bbsId=1028&nttSn=1356780 (국세청 보도자료 2026-12-16 '연말정산 꼼꼼하게 챙겨서 혜택으로 돌려받으세요.', 2026-12-31 확인: '연말정산 간소화 서비스는 ’27.1.15.(금) 개통할 예정이다.' · 참고3 주요 일정 '1.15. 연말정산 간소화 서비스 개통'. 2026년 귀속분, 국세청 홈택스. 개통 '예정' 날짜라 1월 별도 보도참고자료가 나오면 다시 확인)",
   "law_pension": "https://www.law.go.kr/법령/소득세법/제59조의3 (국가법령정보센터 소득세법 제59조의3 연금계좌세액공제, 2026-12-31 확인: 연금계좌 납입액의 일정 비율을 '해당 과세기간의 종합소득산출세액에서 공제한다', 전환금액은 '납입한 날이 속하는 과세기간의 연금계좌 납입액에 포함한다') · https://www.law.go.kr/법령/소득세법/제5조 (제5조 과세기간: '소득세의 과세기간은 1월 1일부터 12월 31일까지 1년으로 한다.') → 그해 공제받을 납입은 12/31까지"
@@ -19,6 +20,23 @@
   "nyse": "2027-12-31",
   "krx": "2027-12-31"
  },
+ "_krxSpecialHours_comment": "한국장 시간이 평소(정규장 09:00~15:30, 넥스트레이드 프리마켓 08:00~08:50)와 다른 날. 한국거래소(KRX) 공식 공시와 넥스트레이드 공식 공지에서 확인한 날만 넣는다(언론 기사만으로는 넣지 않음). 화면: 직전 평일 저녁 18시(주말·휴일은 종일)부터 그날 마감까지 1분 요약 맨 위 한 줄 + 경제 일정 회색 줄. 수능일 개장 지연은 KRX 발표가 나오면 같은 형식으로 추가.",
+ "krxSpecialHours": [
+  {
+   "date": "2027-01-04",
+   "open": "10:00",
+   "close": "15:30",
+   "nxtPremarket": false,
+   "nxtMainOpen": "10:00:30",
+   "reason": "새해 첫 거래일 증시 개장식",
+   "easy": "한국장은 10시에 열려요(평소보다 1시간 늦게). 아침 8시 프리마켓도 없어요.",
+   "detail": "정규장 10:00~15:30(마감은 그대로) · 넥스트레이드 프리마켓 없음, 메인마켓 10:00:30 시작 · 장 시작 전 시간외시장 1시간 늦춤(장 마감 뒤 시간외는 그대로)",
+   "sources": [
+    {"name": "한국거래소 KIND 시장안내(2026-12-17)", "url": "https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm"},
+    {"name": "넥스트레이드 공지(2026-12-17)", "url": "https://www.nextrade.co.kr/menu/notice/view.do?pageIndex=1&scNttNo=49&scBbsKndCode=notice&scNttCl=general"}
+   ]
+  }
+ ],
  "events": [
   {
    "date": "2026-12-04",

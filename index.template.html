@@ -173,14 +173,17 @@
   .ev .nums { grid-column: 2; font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
   .ev .nums b { color: var(--text); }
   .ev.past { opacity: .45; }
-  .ev.holiday, .ev.holiday .t { color: var(--sub); }
-  .ev.holiday .n { font-weight: 500; color: var(--sub); }
+  .ev.holiday, .ev.holiday .t, .ev.hours, .ev.hours .t { color: var(--sub); }
+  .ev.holiday .n, .ev.hours .n { font-weight: 500; color: var(--sub); }
   .ev .tax { font-size: 11px; font-weight: 700; margin-left: 6px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--sub); color: var(--sub); }
   .ev .src { grid-column: 2; font-size: 12px; color: var(--sub); overflow-wrap: anywhere; }
+  .ev .src a { color: inherit; }
   .ev .hol { font-size: 11px; font-weight: 700; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--chip); color: var(--sub); }
   /* 1분 요약 맨 위 휴장 안내 한 줄(회색) */
   .hol-line { margin: -2px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--chip); color: var(--sub); font-size: 14px; font-weight: 600; }
   .hol-line b { color: var(--text); }
+  .hol-line + .hol-line { margin-top: -6px; }
+  .hol-line, .ev .n, .ev .why { overflow-wrap: anywhere; }
   .cal-next { margin-top: 10px; font-size: 13px; color: var(--sub); }
   .muted { color: var(--sub); font-size: 13px; }
 
@@ -900,8 +903,9 @@
     var lens = LENS_BY[currentLens];
     var sigs = sigOrder(lens).map(function (k) { return SIG[k](); });
     var c = CONCLUDE[lens.id](sigs);
-    var hol = lens.id === "busy" ? holidayNotes() : [];
+    var hol = lens.id === "busy" ? holidayNotes() : [], hrs = lens.id === "busy" ? hoursNotes() : [];
     document.getElementById("verdict").innerHTML =
+      (hrs.length ? '<div class="hol-line" role="note"><b>장 시간 안내</b> ' + hrs.map(esc).join(" · ") + "</div>" : "") +
       (hol.length ? '<div class="hol-line" role="note"><b>휴장 안내</b> ' + hol.map(esc).join(" · ") + "</div>" : "") +
       '<div class="verdict"><div class="icon ' + c.iconLevel + '">' + ICONS[c.icon] + "</div>" +
       '<div><div class="kicker">' + esc(c.kicker) + '</div><div class="head">' + esc(c.head) + "</div></div></div>" +
@@ -1037,6 +1041,19 @@
     else if (earlyN) out.push(when + " 밤 미국장은 일찍 끝나요");
     return out;
   }
+  /* 장 시간 안내(1분 요약 맨 위 한 줄): 한국장 시간이 평소와 다른 날(KRX 공식 공시·넥스트레이드 공지).
+     직전 평일 저녁 18시(주말·휴일은 종일)부터 그날 장 마감까지 보여준다 */
+  function hoursNotes() {
+    var t = kstToday(), hm = kstNowHM(), out = [];
+    (CAL.events || []).forEach(function (e) {
+      if (e.kind !== "krx_hours" || !e.easy) return;
+      var today = e.date === t && hm < (e.close || "15:30");
+      var before = e.date > t && nextWeekday(t) === e.date && (hm >= "18:00" || /[토일]/.test(wdOf(t)) || holidayOn("krx_holiday", t));
+      if (today) out.push("오늘 " + e.easy);
+      else if (before) out.push(shortDate(e.date) + " " + e.easy);
+    });
+    return out;
+  }
   function nextOf(re) {
     var xs = (CAL.events || []).filter(function (e) { return re.test(e.title) && !isPast(e); });
     return xs[0];
@@ -1051,7 +1068,7 @@
     var mb = document.getElementById("calMedBtn");
     mb.setAttribute("aria-pressed", String(calMed));
     mb.classList.toggle("primary", calMed);
-    var evs = windowEvents().filter(function (e) { return e.impact === "high" || e.impact === "holiday" || e.impact === "tax" || (calMed && e.impact === "medium"); });
+    var evs = windowEvents().filter(function (e) { return e.impact === "high" || e.impact === "holiday" || e.impact === "hours" || e.impact === "tax" || (calMed && e.impact === "medium"); });
     var html = "";
     if (CAL.error && !(CAL.events || []).length) {
       html = '<p class="muted">일정을 받지 못했어요. 다음 갱신 때 다시 시도합니다.</p>';
@@ -1068,13 +1085,17 @@
           if (e.actual) nums.push("발표 <b>" + esc(e.actual) + "</b>");
           var imp = e.impact === "high" ? '<span class="imp high">높음</span>' : e.impact === "medium" ? '<span class="imp medium">중간</span>' :
             e.impact === "holiday" ? '<span class="hol">' + (e.kind === "nyse_early" ? "일찍 마감" : "휴장") + "</span>" :
+            e.impact === "hours" ? '<span class="hol">시간 변경</span>' :
             e.impact === "tax" ? '<span class="tax">세금</span>' : "";
-          html += '<div class="ev' + (isPast(e) ? " past" : "") + (e.impact === "holiday" ? " holiday" : "") + (e.key ? " key" : "") + '">' +
+          html += '<div class="ev' + (isPast(e) ? " past" : "") + (e.impact === "holiday" ? " holiday" : "") + (e.impact === "hours" ? " hours" : "") + (e.key ? " key" : "") + '">' +
             '<span class="t">' + (e.time || "종일") + "</span>" +
             '<span>' + (e.key ? '<span class="keytag">꼭 볼 지표</span>' : "") + '<span class="c">' + esc(e.country) + '</span><span class="n" title="' + esc(e.titleEn || "") + '">' + esc(e.title) + "</span>" + imp + "</span>" +
             (nums.length ? '<span class="nums">' + nums.join(" · ") + "</span>" : "") +
-            (whyOf(e) && e.impact !== "holiday" && e.impact !== "tax" ? '<span class="why">왜 중요? ' + esc(whyOf(e)) + "</span>" : "") +
-            (e.impact === "tax" && /^https:\/\//.test(e.source || "") ? '<a class="src" href="' + esc(e.source) + '" target="_blank" rel="noopener">출처: ' + esc(e.source.indexOf("law.go.kr") > 0 ? "국가법령정보센터(소득세법)" : "국세청") + "</a>" : "") + "</div>";
+            (e.impact === "hours" && e.detail ? '<span class="why">' + esc(e.detail) + "</span>" : "") +
+            (whyOf(e) && e.impact !== "holiday" && e.impact !== "hours" && e.impact !== "tax" ? '<span class="why">왜 중요? ' + esc(whyOf(e)) + "</span>" : "") +
+            (e.impact === "tax" && /^https:\/\//.test(e.source || "") ? '<a class="src" href="' + esc(e.source) + '" target="_blank" rel="noopener">출처: ' + esc(e.source.indexOf("law.go.kr") > 0 ? "국가법령정보센터(소득세법)" : "국세청") + "</a>" : "") +
+            (e.impact === "hours" ? '<span class="src">출처: ' + (e.sources || []).filter(function (x) { return /^https:\/\//.test(x.url || ""); }).map(function (x) {
+              return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + "</a>"; }).join(" · ") + "</span>" : "") + "</div>";
         });
         html += "</div>";
       });
@@ -1085,7 +1106,7 @@
     html += '<div class="cal-next">' + nx.join(" · ") + "</div>";
     var pend = pendingSchedules(addDays(CAL.weekStart || kstToday(), 13));
     if (pend.length) html += '<p class="muted">' + esc(pend.join(" · ")) + "</p>";
-    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). “세금”은 국세청 안내·법령에 나온 날짜만 알려드려요(줄마다 출처, 세무 상담이 아니에요). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
+    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). “시간 변경”은 한국장 여는 시간이 평소와 다른 날이에요(한국거래소·넥스트레이드 공식 안내). “세금”은 국세청 안내·법령에 나온 날짜만 알려드려요(줄마다 출처, 세무 상담이 아니에요). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
     body.innerHTML = html;
   }
   document.getElementById("calMedBtn").addEventListener("click", function () { calMed = !calMed; store.set("calMed", calMed); renderCal(); });

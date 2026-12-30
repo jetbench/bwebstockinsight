@@ -423,6 +423,19 @@ def load_manual():
         })
         if e.get("impact") == "holiday":  # 휴장일·조기 폐장(NYSE·KRX 공식)
             out[-1].update({"holidayName": e.get("holidayName"), "closeKst": e.get("closeKst")})
+    # 한국장 시간이 평소와 다른 날(KRX 공식 공시·넥스트레이드 공식 공지에서 확인한 날만)
+    for h in raw.get("krxSpecialHours", []):
+        srcs = [x for x in h.get("sources", []) if str(x.get("url", "")).startswith("https://")]
+        if not srcs:
+            continue  # 공식 출처 링크가 없으면 싣지 않는다
+        title = f"국내 증시 {h['open']} 개장(평소와 다름) — {h.get('reason') or '거래시간 임시 변경'}"
+        out.append({
+            "date": h["date"], "time": h["open"], "country": "한국", "title": title, "titleEn": "",
+            "impact": "hours", "actual": None, "key": False, "kind": "krx_hours", "sep": False,
+            "localDate": h["date"], "refMonth": None, "source": srcs[0]["url"],
+            "open": h["open"], "close": h["close"], "nxtPremarket": h.get("nxtPremarket"),
+            "easy": h.get("easy"), "detail": h.get("detail"), "reason": h.get("reason"), "sources": srcs,
+        })
     return out
 
 
@@ -550,7 +563,7 @@ def fetch_calendar():
     evs.sort(key=lambda e: (e["date"], e["time"] or "00:00"))
     cal["events"] = evs
     print(f"  일정: BEA {len(bea)}건 중 {len([e for e in evs if e['kind'] and e['kind'].startswith('bea')])}건, "
-          f"수동(BLS·FOMC·금통위·휴장일·세금) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
+          f"수동(BLS·FOMC·금통위·휴장일·장 시간 변경·세금) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
     return cal
 
 
@@ -741,6 +754,10 @@ def build_sources(records, policy, calendar, tsy_err):
                 "url": "https://www.nyse.com/markets/hours-calendars", "temp": False})
     out.append({"what": "국내 증시 휴장일", "name": "한국거래소(KRX) 휴장일",
                 "url": "https://open.krx.co.kr/contents/MKD/01/0110/01100305/MKD01100305.jsp", "temp": False})
+    out.append({"what": "국내 증시 개장 시간 변경(2027-01-04 개장식)", "name": "한국거래소 KIND 시장안내(2026-12-17)",
+                "url": "https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm", "temp": False})
+    out.append({"what": "넥스트레이드 프리마켓 미운영(2027-01-04)", "name": "넥스트레이드 공지(2026-12-17)",
+                "url": "https://www.nextrade.co.kr/menu/notice/view.do?pageIndex=1&scNttNo=49&scBbsKndCode=notice&scNttCl=general", "temp": False})
     if yahoo:
         out.append({"what": "지수·환율·원자재·VIX·비트코인·관심 종목·업종(헬스케어 ETF)·나스닥100(레버리지 계산)" + (" (미국 국채 금리 포함)" if tsy_err else ""),
                     "name": "Yahoo Finance", "url": "https://finance.yahoo.com/", "temp": True,
