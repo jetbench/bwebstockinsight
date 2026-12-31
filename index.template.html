@@ -435,7 +435,7 @@
     fx: { goodPosMax: 30, cautionPosMin: 80 },
     // 추세: 50·200일선 모두 위 = 상승, 모두 아래이고 50일선<200일선 = 하락, 나머지 = 횡보
     trend: { nearHighDD: -3 },              // 52주 고점 대비 -3% 이내 = 고점 근처
-    // VIX 수준
+    // VIX 수준(모든 카드·설명·분위기 온도가 이 한 곳을 쓴다): calm 미만 차분, calm~normal 보통, normal~alert 불안이 커짐, alert 이상 공포
     vix: { calm: 15, normal: 20, alert: 30 },
     // 미국채 10년: 1개월 변화(bp)와 수준(%)
     rate: { jumpBp: 25, dropBp: -25, highLevel: 4.5 },
@@ -446,7 +446,9 @@
     // 아시아(니케이·상해) 평균 등락(%)
     asia: { good: 0.5, bad: -0.5 },
     // 한국 주식 관점: 신호 4개 점수 합(좋아요 +1, 조심해요 -1)
-    domestic: { good: 2, bad: -2 },
+    // 한국 탭 종합: 신호 점수 합이 good 이상 좋은 편, bad 이하 조심스러운 편.
+    // manyCaution: '조심해요' 신호가 이 개수 이상이면 합계와 상관없이 '조심할 신호가 많은 편'(평범하다고 말하지 않음)
+    domestic: { good: 2, bad: -2, manyCaution: 2 },
     // 금리 결정: 2년 국채 금리 - 기준금리 중간값이 이 값(%p)보다 크면 인상 쪽, 작으면(음수) 인하 쪽, 사이면 동결 쪽
     policy: { expectBand: 0.25, weekBeforeDays: 7 },
     // 안전자산
@@ -472,11 +474,10 @@
     leverage: { calm: 20, rough: 35 },
     // 시장 분위기 온도(미국 주식 탭·1분 요약): 항목마다 [값, 점수] 꺾은선으로 0~100점(사이는 직선으로 잇고 양 끝 밖은 0·100),
     // 쓸 수 있는 항목 점수의 단순 평균. 점수가 높을수록 들뜬(낙관) 분위기. 우리 사이트 계산값이며 CNN 공포·탐욕 지수와 다르다
-    //  vix: VIX 수준(15 이하 차분 75점 이상, 25 이상 불안 25점 이하) · ma125: S&P500 이 125거래일 평균보다 위/아래 %
+    //  vix: RULES.vix 와 같은 기준으로 아래(RULES 정의 바로 뒤)에서 만든다 — calm(15) 70점, normal(20) 50점, alert(30) 20점, 10 이하 100점, 40 이상 0점 · ma125: S&P500 이 125거래일 평균보다 위/아래 %
     //  ret20: S&P500 최근 20거래일 변화 % · 안전자산 쏠림 = 미 10년 금리 1개월 변화(bp, 내리면 채권으로 쏠림)와 금 1개월 변화(%, 오르면 금으로 쏠림) 점수의 평균
     //  bands: 점수가 각 값 미만이면 그 단계(0~25 많이 겁먹음, 25~45 조심, 45~55 보통, 55~75 낙관, 75~100 과열 조심). minItems: 이보다 적으면 계산 안 함
     mood: {
-      vix: [[10, 100], [15, 75], [25, 25], [35, 0]],
       ma125: [[-8, 0], [0, 50], [8, 100]],
       ret20: [[-6, 0], [0, 50], [6, 100]],
       rateBp: [[-40, 0], [0, 50], [40, 100]],
@@ -486,6 +487,12 @@
     },
     why: { movePct: 1.0, soxPct: 1.0, nasdaqPct: 1.0, krwPct: 0.5, asiaPct: 0.7, rateBp: 7, vixPct: 10, oilPct: 3.0, maxCauses: 2 }
   };
+  RULES.mood.vix = [[10, 100], [RULES.vix.calm, 70], [RULES.vix.normal, 50], [RULES.vix.alert, 20], [RULES.vix.alert + 10, 0]];
+  /* VIX 단계 이름과 기준 문구: 신호 카드·용어 설명·분위기 온도가 같이 쓴다 */
+  var VIX_KO = { calm: "차분", normal: "보통", alert: "불안이 커짐", fear: "공포" };
+  var VIX_RULE_TEXT = RULES.vix.calm + " 미만 차분, " + RULES.vix.calm + "~" + RULES.vix.normal + " 보통, " + RULES.vix.normal + "~" + RULES.vix.alert +
+    " 불안이 커짐, " + RULES.vix.alert + " 이상 공포로 봐요";
+
 
   var DATA = JSON.parse(document.getElementById("markets-data").textContent);
   var MARKETS = DATA.markets || [];
@@ -567,7 +574,7 @@
       "평균보다 한참 아래면 시장이 지쳐 있는 경우가 많고, 평균 위에 있으면 분위기가 좋은 경우가 많아요. 평균은 지난 가격이라 앞으로를 알려주지는 않아요."],
     range: ["1년 중 위치", "최근 1년 동안 가장 낮은 값과 가장 높은 값 사이에서 지금 어디쯤인지예요. '아래에서 8%'는 1년 최저에 가깝다는 뜻이에요. 막대의 점이 왼쪽이면 낮은(싼) 편, 오른쪽이면 높은(비싼) 편이에요.",
       "지금 값이 1년 기준으로 싼 쪽인지 비싼 쪽인지 감을 잡는 데 써요. 싼 편이라고 꼭 오르거나, 비싼 편이라고 꼭 내리는 건 아니에요."],
-    vix: ["시장 불안 지수 (VIX)", "미국 S&P500이 앞으로 한 달쯤 얼마나 출렁일 거라고 시장이 예상하는지 보여주는 숫자예요. 15 미만이면 차분, 20 이상이면 불안, 30 이상이면 공포로 봐요.",
+    vix: ["시장 불안 지수 (VIX)", "미국 S&P500이 앞으로 한 달쯤 얼마나 출렁일 거라고 시장이 예상하는지 보여주는 숫자예요. " + VIX_RULE_TEXT + ".",
       "VIX가 갑자기 뛰는 날은 미국·한국 주식이 함께 크게 흔들리는 경우가 많아요. 낮으면 시장이 차분하다는 뜻이에요."],
     us10y: ["미국 10년 국채 금리", "미국 정부가 10년 동안 돈을 빌릴 때 내는 이자예요. 전 세계 금리의 기준처럼 쓰여요. 변화는 bp로 적어요(1bp = 0.01%포인트).",
       "오르면 성장주(기술주)에 부담이 되는 경우가 많아요. 안전한 국채 이자가 높아지면 먼 미래 이익에 기대는 주식의 매력이 상대적으로 줄기 때문이에요."],
@@ -640,7 +647,6 @@
     if (v < RULES.vix.alert) return "alert";
     return "fear";
   }
-  var VIX_KO = { calm: "안정", normal: "보통", alert: "불안", fear: "공포" };
   var SCORE = { good: 1, neutral: 0, caution: -1 };
   /* 1년 중 위치를 쉬운 말로: cheap/dear = "싼"/"비싼" 또는 "낮은"/"높은" */
   function posPlain(p, cheap, dear) {
@@ -700,13 +706,13 @@
       if (!m) return missing("vix", "시장 불안 지수", "VIX");
       var st = vixStage(m.value);
       var lv = st === "calm" ? "good" : st === "normal" ? "neutral" : "caution";
-      var h = { calm: "시장이 차분해요", normal: "시장 분위기는 평범해요", alert: "시장이 불안해하고 있어요", fear: "시장이 크게 겁먹었어요" }[st];
+      var h = { calm: "시장이 차분해요", normal: "시장 분위기는 평범해요", alert: "시장 불안이 커지고 있어요", fear: "시장이 크게 겁먹었어요" }[st];
       var w = m.stats.ret1w;
       var wd = w == null ? "" : w <= -10 ? "일주일 전보다 " + num(Math.abs(w), 0) + "% 낮아져 진정되는 중" :
         w >= 10 ? "일주일 전보다 " + num(w, 0) + "% 높아져 불안이 커지는 중" : "일주일 전과 비슷해요";
       return { key: "vix", term: "vix", title: "시장 불안 지수 (VIX)", level: lv, headline: h,
         value: num(m.value, 1) + " (" + VIX_KO[st] + ")",
-        why: RULES.vix.calm + " 미만이면 안정, " + RULES.vix.normal + " 이상이면 불안으로 봐요 · " + wd,
+        why: VIX_RULE_TEXT + " · " + wd,
         range: rangeOf(m, 1, ["차분", "불안"]), score: RULES.weather.vixScore[st], stage: st };
     },
     rate: function () {
@@ -888,7 +894,7 @@
       var bits = [];
       if (!S.us.missing) bits.push("미국 증시는 " + TREND_KO[S.us.trend.state]);
       if (!S.fx.missing) bits.push(S.fx.level === "good" ? "달러는 싼 편" : S.fx.level === "caution" ? "달러는 비싼 편" : "환율은 보통");
-      if (!S.vix.missing) bits.push("시장 분위기는 " + VIX_KO[S.vix.stage]);
+      if (!S.vix.missing) bits.push("시장 분위기는 " + { calm: "차분", normal: "보통", alert: "불안이 커지는 중", fear: "공포" }[S.vix.stage]);
       var action = {
         sunny: "평소 계획대로 지켜봐도 괜찮은 날이에요",
         cloudy: "큰 걱정은 없지만 서두를 필요도 없는 날이에요",
@@ -934,9 +940,13 @@
       var S = sigMap(sigs);
       var score = sigs.reduce(function (a, s) { return a + (s.missing ? 0 : s.score); }, 0);
       var lv = score >= RULES.domestic.good ? "good" : score <= RULES.domestic.bad ? "caution" : "neutral";
-      var mood = { good: "좋은 편이에요", neutral: "평범한 편이에요", caution: "조심스러운 편이에요" }[lv];
+      var nCaution = sigs.filter(function (s) { return !s.missing && s.level === "caution"; }).length;
+      var many = nCaution >= RULES.domestic.manyCaution;
+      if (many) lv = "caution";
+      var mood = many ? "조심할 신호가 많은 편이에요" : { good: "좋은 편이에요", neutral: "평범한 편이에요", caution: "조심스러운 편이에요" }[lv];
       var why = [S.night, S.krw, S.kr].filter(function (s) { return !s.missing; }).map(function (s) { return s.short; });
-      var action = { good: "평소 계획대로 봐도 괜찮은 날이에요", neutral: "뚜렷한 신호는 없는 날이에요",
+      var action = many ? "신호 " + sigs.filter(function (s) { return !s.missing; }).length + "개 중 " + nCaution + "개가 '조심해요'예요. 아래 카드에서 어떤 신호인지 확인해 보세요"
+        : { good: "평소 계획대로 봐도 괜찮은 날이에요", neutral: "뚜렷한 신호는 없는 날이에요",
         caution: "급하게 사고팔기보다 지켜보는 편이 좋은 날이에요" }[lv];
       var tk = kstToday();
       if (krxClosed(tk)) action = "오늘 국내장은 쉬어요. 다음 거래일 " + shortDate(nextKrxDay(tk)) + " 전에 다시 확인해 보세요 (아래는 마지막 거래일 기준)";
@@ -1764,7 +1774,7 @@
     var R = RULES.mood, items = [];
     var vix = ok("VIX"), sp = ok("GSPC"), t10 = ok("US10Y"), gold = ok("GOLD");
     if (vix) items.push({ key: "vix", name: "불안 지수(VIX)", score: lerpPts(R.vix, vix.value),
-      text: num(vix.value, 1) + " · 15 이하면 차분, 25 이상이면 불안으로 봐요" });
+      text: num(vix.value, 1) + " (" + VIX_KO[vixStage(vix.value)] + ") · " + VIX_RULE_TEXT });
     else items.push({ key: "vix", name: "불안 지수(VIX)", missing: true });
     var ma = sp && sp.stats.vsMa125;
     if (ma != null) items.push({ key: "ma125", name: "S&P500 6개월 평균 대비", score: lerpPts(R.ma125, ma),
