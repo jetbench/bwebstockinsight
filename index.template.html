@@ -343,6 +343,8 @@
   .tmp-src { display: inline-block; font-size: 10.5px; font-weight: 700; line-height: 1.5; padding: 0 5px; border-radius: 4px;
     border: 1px dashed var(--sub); color: var(--sub); margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
   .why-line { margin-top: 6px; }
+  .krw-gold { font-size: 12.5px; margin-top: 6px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .krw-gold .fine { font-size: 11px; color: var(--sub); margin-top: 2px; }
   .cal-src { font-size: 12px; color: var(--sub); margin-top: 8px; }
   .empty { color: var(--sub); text-align: center; padding: 30px 0; display: none; }
   @media (max-width: 380px) {
@@ -462,6 +464,8 @@
       sunny: 0.5, cloudy: 0.0, rain: -0.5   // 점수 >= sunny 맑음, >= cloudy 구름, >= rain 비, 그 아래 폭풍
     },
     krwAmount: 1000000,                     // 환산 예시 금액(원)
+    troyOz: 31.1035,                        // 금 1트로이온스 = 31.1035g (금값 원화 환산용)
+    donG: 3.75,                             // 한 돈 = 3.75g
     // 미국 주식 탭 '환전 체크' 한 줄: 원/달러 1년 위치(pos1y)가 highPos 이상이면 높은 편, lowPos 이하면 낮은 편, 사이는 보통(예측·단정 없이 일반 안내만)
     fxCheck: { highPos: 70, lowPos: 30 },
     // "오늘 왜?" 한 줄: 데이터만으로 원인 힌트(단정 금지, 뉴스 사용 안 함)
@@ -594,6 +598,8 @@
       "역전이 길어지면 경기 걱정이 커져 주식시장이 조심스러워지는 경우가 많아요. 다만 언제 경기가 나빠질지 정확한 시점을 알려주지는 않아요."],
     gold: ["금", "대표적인 안전자산이에요. 이자는 없지만 어느 나라 돈에도 묶이지 않아 오래 가치를 지키는 수단으로 여겨져요.",
       "시장이 불안할 때 찾는 사람이 많아져 값이 오르는 경우가 많아서, 금이 크게 오르면 투자자들이 겁먹었다는 신호로 보기도 해요."],
+    don: ["한 돈", "금 무게를 세는 우리나라 단위예요. 한 돈은 3.75g이고, 국제 금값 1온스는 약 31.1g(약 8.3돈)이에요.",
+      "국제 금값은 달러/온스로 나와서, 원화·g·돈으로 바꿔 보면 금값과 환율이 함께 움직일 때 내 돈으로 얼마나 차이 나는지 감 잡기 쉬워요."],
     safe: ["안전자산", "시장이 불안할 때 사람들이 찾는 비교적 안전한 자산이에요. 금, 미국 국채, 달러가 대표적이에요. 국채를 사려는 사람이 많아지면 국채 금리는 내려가요.",
       "돈이 안전자산으로 몰리면(금값↑·국채 금리↓) 주식에서 돈이 빠지는 중인 경우가 많고, 덜 몰리면 주식에 우호적인 분위기인 경우가 많아요."],
     asia: ["아시아 증시", "일본(니케이)과 중국(상해) 증시예요.",
@@ -783,7 +789,13 @@
       var s = m.stats, t = trendOf(m), lv = "neutral", h = "금값은 1년 중 중간쯤이에요";
       if (s.pos1y >= RULES.gold.highPos) { lv = "caution"; h = "금값이 1년 중 비싼 편이에요 → 가격 부담이 있는 구간"; }
       else if (s.pos1y <= RULES.gold.lowPos) { lv = "good"; h = "금값이 1년 중 싼 편이에요 → 가격 부담은 적어요"; }
-      return { key: "gold", term: "gold", title: "금", level: lv, headline: h, value: "$" + num(m.value, 0) + " /온스",
+      var fx = ok("USDKRW"), krw = null;
+      if (fx && isFinite(m.value) && isFinite(fx.value) && m.value > 0 && fx.value > 0) {
+        var perG = Math.round(m.value * fx.value / RULES.troyOz / 1000) * 1000;
+        var perDon = Math.round(m.value * fx.value / RULES.troyOz * RULES.donG / 1000) * 1000;
+        krw = { g: perG, don: perDon };
+      }
+      return { key: "gold", term: "gold", title: "금", level: lv, headline: h, value: "$" + num(m.value, 0) + " /온스", krw: krw,
         why: posPlain(s.pos1y, "싼", "비싼") + " · " + avgPlain(s.vsMa200, 200) + " · 요즘 " + TREND_KO[t.state],
         range: rangeOf(m, 0, ["쌈", "비쌈"]), score: SCORE[lv] };
     },
@@ -1012,8 +1024,11 @@
       '<div class="headline">' + esc(s.headline) + "</div>" +
       '<div class="value' + (s.valueSmall ? " small" : "") + '">' + esc(s.value) + "</div>" +
       rangeHTML(s.range, s.rangeLabel) +
-      '<div class="reason"><b>왜?</b> ' + esc(s.why) + (/평균/.test(s.why) ? qBtn("avg") : "") + "</div>";
+      '<div class="reason"><b>왜?</b> ' + esc(s.why) + (/평균/.test(s.why) ? qBtn("avg") : "") + "</div>" +
+      (s.krw ? '<div class="krw-gold">원화로 환산하면 1g 약 <b>' + manWon(s.krw.g) + "</b>, 한 돈" + qBtn("don") + " 약 <b>" + manWon(s.krw.don) + "</b>(국제 시세 기준)" +
+        '<div class="fine">국내 금 시장(KRX)·금은방 가격은 이와 다를 수 있어요(수수료·국내 수급)</div></div>' : "");
   }
+  function manWon(v) { return num(v / 10000, 1) + "만 원"; }
   function renderLens() {
     Array.prototype.forEach.call(lensEl.children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.lens === currentLens)); });
     var lens = LENS_BY[currentLens];
