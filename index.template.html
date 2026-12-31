@@ -254,7 +254,31 @@
   .calc-res { font-size: 17px; font-weight: 600; margin: 12px 0 4px; }
   .tip { font-size: 13px; margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: var(--chip); line-height: 1.55; }
   .tip b { margin-right: 4px; }
-  .leader, .lev { margin-bottom: 16px; }
+  .leader, .lev, .mood { margin-bottom: 16px; }
+  .mood h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mood-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .mood-num { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .mood-num small { font-size: 13px; font-weight: 500; color: var(--sub); margin-left: 2px; }
+  .mood-lv { font-size: 15px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--chip); }
+  .mood-fear, .mood-careful { color: var(--down); }
+  .mood-optimistic { color: var(--neutral); background: var(--neutral-bg); }
+  .mood-hot { color: var(--caution); background: var(--caution-bg); }
+  .mood-say { font-size: 14px; margin: 6px 0 0; }
+  .mood-gauge { margin-top: 10px; }
+  .mood-track { position: relative; display: flex; height: 8px; border-radius: 4px; overflow: visible; }
+  .mood-track .z { height: 100%; }
+  .mood-track .z1 { width: 25%; background: var(--down); opacity: .55; border-radius: 4px 0 0 4px; }
+  .mood-track .z2 { width: 20%; background: var(--down); opacity: .25; }
+  .mood-track .z3 { width: 10%; background: var(--line); }
+  .mood-track .z4 { width: 20%; background: var(--caution); opacity: .25; }
+  .mood-track .z5 { width: 25%; background: var(--caution); opacity: .55; border-radius: 0 4px 4px 0; }
+  .mood-track .dot { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
+    transform: translate(-50%, -50%); background: var(--text); border: 2px solid var(--card); }
+  .mood-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-top: 4px; }
+  .mood-lines li { flex-wrap: wrap; }
+  .mood-lines .mood-pt { flex: 0 0 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mood-lines li > span:last-child { flex: 1 1 160px; min-width: 0; }
+  .mood-note a { color: inherit; text-decoration: underline; }
   .lev h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .leader h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .leader-lines { margin-top: 6px; }
@@ -443,6 +467,20 @@
     // 레버리지 ETF 주의 체크(미국 주식 탭): 최근 20거래일 변동성(vol20, 1년 기준으로 환산한 %)이 calm 미만 '잔잔해요',
     // rough 이상 '크게 출렁여요', 사이 '보통'. 1분 요약에는 '크게 출렁여요'인 지수가 있을 때만 한 줄. 특정 상품명은 쓰지 않는다
     leverage: { calm: 20, rough: 35 },
+    // 시장 분위기 온도(미국 주식 탭·1분 요약): 항목마다 [값, 점수] 꺾은선으로 0~100점(사이는 직선으로 잇고 양 끝 밖은 0·100),
+    // 쓸 수 있는 항목 점수의 단순 평균. 점수가 높을수록 들뜬(낙관) 분위기. 우리 사이트 계산값이며 CNN 공포·탐욕 지수와 다르다
+    //  vix: VIX 수준(15 이하 차분 75점 이상, 25 이상 불안 25점 이하) · ma125: S&P500 이 125거래일 평균보다 위/아래 %
+    //  ret20: S&P500 최근 20거래일 변화 % · 안전자산 쏠림 = 미 10년 금리 1개월 변화(bp, 내리면 채권으로 쏠림)와 금 1개월 변화(%, 오르면 금으로 쏠림) 점수의 평균
+    //  bands: 점수가 각 값 미만이면 그 단계(0~25 많이 겁먹음, 25~45 조심, 45~55 보통, 55~75 낙관, 75~100 과열 조심). minItems: 이보다 적으면 계산 안 함
+    mood: {
+      vix: [[10, 100], [15, 75], [25, 25], [35, 0]],
+      ma125: [[-8, 0], [0, 50], [8, 100]],
+      ret20: [[-6, 0], [0, 50], [6, 100]],
+      rateBp: [[-40, 0], [0, 50], [40, 100]],
+      gold1m: [[-6, 100], [0, 50], [6, 0]],
+      bands: [[25, "fear"], [45, "careful"], [55, "normal"], [75, "optimistic"], [Infinity, "hot"]],
+      minItems: 3
+    },
     why: { movePct: 1.0, soxPct: 1.0, nasdaqPct: 1.0, krwPct: 0.5, asiaPct: 0.7, rateBp: 7, vixPct: 10, oilPct: 3.0, maxCauses: 2 }
   };
 
@@ -536,6 +574,7 @@
     kospi: ["코스피·코스닥", "코스피는 삼성전자 같은 큰 회사 중심의 한국 대표 지수, 코스닥은 중소·성장 기업 중심 지수예요."],
     lev: ["레버리지(2배·3배) ETF와 음의 복리", "레버리지 ETF는 지수의 '하루' 등락을 2배·3배로 따라가요. 매일 새로 배수를 적용하기 때문에, 오르내림을 반복하면 지수가 제자리로 돌아와도 손실이 쌓일 수 있어요(음의 복리). 예: 지수가 하루 +10%, 다음 날 −9.1%면 지수는 제자리지만, 3배는 +30% 뒤 −27.3%라 약 −5.5%가 돼요. 시장이 크게 출렁일수록 이 차이가 커져요. 오래 들고 있으면 지수 수익률의 2배·3배가 되지 않을 수 있어요."],
     leader: ["주도주 (요즘 어디가 강해요?)", "요즘 시장에서 다른 주식보다 더 많이 오르며 시장을 이끈 주식 무리를 주도주라고 불러요. 여기서는 최근 1개월·3개월 동안 어느 쪽이 더 많이 올랐는지(덜 내렸는지)만 비교해요. 지난 흐름일 뿐이라 앞으로도 그럴지는 알 수 없어요."],
+    mood: ["시장 분위기 온도", "미국 주식시장 분위기가 겁먹었는지 들떴는지를 0~100으로 나타낸, 우리 사이트가 계산한 값이에요. 네 가지를 각각 0~100점으로 바꿔 평균했어요. ① 불안 지수(VIX)가 낮을수록 ② S&P500이 최근 125거래일(약 6개월) 평균보다 높이 있을수록 ③ 최근 20거래일(약 한 달) 동안 많이 올랐을수록 ④ 돈이 국채·금 같은 안전자산으로 덜 몰릴수록(국채 금리·금값이 덜 오르거나 내릴 때 — 국채를 많이 사면 금리가 내려가요) 점수가 높아요. 25 미만 많이 겁먹었어요, 25~45 조심하는 분위기, 45~55 보통, 55~75 낙관적이에요, 75 이상 과열 조심. 분위기를 보여줄 뿐 앞으로 오를지 내릴지 알려주지는 않아요. CNN 공포·탐욕 지수와는 계산 방법이 달라요."],
     trendUs: ["미국 증시 흐름", "S&P500(미국 대표 500개 회사)과 나스닥(기술주 중심)이 최근 평균 가격보다 위에 있는지로 흐름을 판단해요."]
   };
 
@@ -825,7 +864,8 @@
         krClosed ? ["오늘 한국", "오늘 국내장은 쉬어요 · 다음 거래일 " + shortDate(nextKrxDay(today)) + (night.missing ? "" : " (" + esc(night.short) + ")")]
           : krxSession().phase === "closed" ? ["오늘 한국", krCloseText()]
           : ["오늘 한국", night.missing ? "데이터 없음" : esc(night.headline)],
-        ["어디가 강해?", leaderSummary() ? esc(leaderSummary()) : "데이터 없음"]
+        ["어디가 강해?", leaderSummary() ? esc(leaderSummary()) : "데이터 없음"],
+        ["분위기 온도", moodSummary() ? esc(moodSummary()) : "데이터 없음"]
       ].concat(levSummary() ? [["레버리지 주의", esc(levSummary())]] : []).concat([
         ["환율", fx ? "1달러 " + num(fx.value, 0) + "원 · " + esc(posPlain(fx.stats.pos1y, "싼", "비싼")) + " (어제보다 " + cpct(fx.changePct) + ")" : "데이터 없음"]
       ]);
@@ -1659,13 +1699,90 @@
       '<p class="muted">가상 계산이에요: 수수료·이자·환율은 빼고, 지수의 실제 하루 수익률에 2배·3배를 곱해 이어 붙였어요. 실제 상품 결과와는 다를 수 있어요. 출렁임은 ' +
       RULES.leverage.calm + "% 미만 잔잔, " + RULES.leverage.rough + "% 이상 크게 출렁임으로 봐요(1년 기준 변동성). 특정 상품을 사라거나 팔라는 뜻이 아니에요.</p></div>";
   }
+  /* =====================================================================
+   * 시장 분위기 온도 — 이미 받는 데이터(VIX, S&P500, 미 10년 금리, 금)로 우리 사이트가 계산한 0~100 값.
+   * CNN 공포·탐욕 지수 값은 가져오지도 보여주지도 않는다(링크만). 사라·팔아라 문구 없이 상태 설명만. 기준 RULES.mood
+   * ===================================================================== */
+  var MOOD_KO = { fear: "많이 겁먹었어요", careful: "조심하는 분위기", normal: "보통", optimistic: "낙관적이에요", hot: "과열 조심" };
+  var MOOD_SAY = {
+    fear: "투자자들이 많이 불안해하는 분위기예요. 이럴 땐 가격이 크게 출렁이기 쉬워요.",
+    careful: "투자자들이 몸을 사리는 분위기예요.",
+    normal: "겁먹지도 들뜨지도 않은 보통 분위기예요.",
+    optimistic: "투자자들이 대체로 기대하는 분위기예요.",
+    hot: "투자자들이 많이 들뜬 분위기예요. 이럴 땐 작은 소식에도 크게 흔들리기도 해요."
+  };
+  function lerpPts(pts, x) { // [값, 점수] 꺾은선(값 오름차순), 양 끝 밖은 끝 점수
+    if (x <= pts[0][0]) return pts[0][1];
+    for (var i = 1; i < pts.length; i++) {
+      if (x <= pts[i][0]) { var a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); }
+    }
+    return pts[pts.length - 1][1];
+  }
+  function moodOf() {
+    var R = RULES.mood, items = [];
+    var vix = ok("VIX"), sp = ok("GSPC"), t10 = ok("US10Y"), gold = ok("GOLD");
+    if (vix) items.push({ key: "vix", name: "불안 지수(VIX)", score: lerpPts(R.vix, vix.value),
+      text: num(vix.value, 1) + " · 15 이하면 차분, 25 이상이면 불안으로 봐요" });
+    else items.push({ key: "vix", name: "불안 지수(VIX)", missing: true });
+    var ma = sp && sp.stats.vsMa125;
+    if (ma != null) items.push({ key: "ma125", name: "S&P500 6개월 평균 대비", score: lerpPts(R.ma125, ma),
+      text: "125거래일 평균보다 " + num(Math.abs(ma), 1) + "% " + (ma >= 0 ? "위" : "아래") });
+    else items.push({ key: "ma125", name: "S&P500 6개월 평균 대비", missing: true });
+    var r20 = sp && sp.stats.ret20d;
+    if (r20 != null) items.push({ key: "ret20", name: "S&P500 한 달", score: lerpPts(R.ret20, r20),
+      text: "최근 20거래일 " + pctText(r20, 1) });
+    else items.push({ key: "ret20", name: "S&P500 한 달", missing: true });
+    var bp = t10 && t10.stats.chg1m != null ? t10.stats.chg1m * 100 : null, g = gold && gold.stats.ret1m;
+    var sub = [], bits = [];
+    if (bp != null) { sub.push(lerpPts(R.rateBp, bp)); bits.push("미 10년 금리 1개월 " + sign(bp) + num(Math.abs(bp), 0) + "bp"); }
+    if (g != null) { sub.push(lerpPts(R.gold1m, g)); bits.push("금 1개월 " + pctText(g, 1)); }
+    if (sub.length) {
+      var sc = sub.reduce(function (a, b) { return a + b; }, 0) / sub.length;
+      items.push({ key: "safe", name: "안전자산 쏠림", score: sc,
+        text: bits.join(", ") + " → 안전자산으로 " + (sc >= 55 ? "덜 몰리는 중" : sc < 45 ? "몰리는 중" : "쏠림 없음") });
+    } else items.push({ key: "safe", name: "안전자산 쏠림", missing: true });
+    var got = items.filter(function (x) { return !x.missing; });
+    if (got.length < R.minItems) return { missing: true, items: items };
+    got.forEach(function (x) { x.score = Math.round(x.score); }); // 보이는 정수 점수끼리 평균해 숫자를 맞춘다
+    var score = Math.round(got.reduce(function (a, x) { return a + x.score; }, 0) / got.length);
+    var band = R.bands.filter(function (b) { return score < b[0]; })[0][1];
+    return { score: score, band: band, items: items, n: got.length, asOf: sp && lastDate(sp) };
+  }
+  function moodSummary() { // 1분 요약 한 줄
+    var m = moodOf();
+    if (m.missing) return "";
+    var vix = m.items[0], ma = m.items[1];
+    return m.score + "점 · " + MOOD_KO[m.band] + (vix.missing ? "" : " (VIX " + num(ok("VIX").value, 1) + (ma.missing ? "" : ", S&P500 " + ma.text) + ")") + " · 우리 사이트 계산";
+  }
+  function moodHTML() {
+    var m = moodOf();
+    var head = '<h2>시장 분위기 온도 ' + qBtn("mood") + " " + tmpTag({ src: "yahoo" }) + "</h2>";
+    var foot = '<p class="muted mood-note">우리 사이트가 계산한 값이에요. CNN 공포·탐욕 지수와는 달라요. ' +
+      '<a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noopener">CNN 공포·탐욕 지수 페이지</a>' +
+      " · 분위기를 보여줄 뿐, 사라거나 팔라는 뜻이 아니에요.</p>";
+    if (m.missing) return '<div class="mood">' + head + '<p class="muted">데이터를 다 받지 못해 이번에는 계산하지 않았어요.</p>' + foot + "</div>";
+    var rows = m.items.map(function (x) {
+      if (x.missing) return '<li data-mood="' + x.key + '"><span class="k">' + esc(x.name) + '</span><span class="muted">받지 못함</span></li>';
+      return '<li data-mood="' + x.key + '"><span class="k">' + esc(x.name) + '</span><span class="mood-pt">' + x.score + '점</span><span>' + esc(x.text) + "</span></li>";
+    }).join("");
+    var p = Math.max(0, Math.min(100, m.score));
+    return '<div class="mood" data-score="' + m.score + '" data-band="' + m.band + '">' + head +
+      '<div class="mood-top"><span class="mood-num">' + m.score + '<small>/100</small></span><span class="mood-lv mood-' + m.band + '">' + esc(MOOD_KO[m.band]) + "</span></div>" +
+      '<p class="mood-say">' + esc(MOOD_SAY[m.band]) + "</p>" +
+      '<div class="mood-gauge" role="img" aria-label="' + esc("시장 분위기 온도 100점 중 " + m.score + "점, " + MOOD_KO[m.band]) + '">' +
+      '<div class="mood-track"><span class="z z1"></span><span class="z z2"></span><span class="z z3"></span><span class="z z4"></span><span class="z z5"></span>' +
+      '<span class="dot" style="left:' + p.toFixed(1) + '%"></span></div>' +
+      '<div class="mood-ends"><span>← 겁먹음</span><span>보통</span><span>들뜸 →</span></div></div>' +
+      '<ul class="lines leader-lines mood-lines">' + rows + "</ul>" +
+      '<p class="muted">' + m.n + "개 항목 점수(0~100)의 평균이에요" + (m.asOf ? " · " + esc(shortDate(m.asOf)) + " 마감 기준" : "") + ".</p>" + foot + "</div>";
+  }
   function abroadExtraHTML() {
     var fx = ok("USDKRW"), st = fxCalcState();
     var big = fx && fx.stats && fx.stats.bigMoves != null
       ? "원/달러가 하루에 " + num(fx.stats.bigMovePct, 0) + "% 넘게 움직인 날은 최근 1년(" + fx.stats.days + "거래일) 중 " + fx.stats.bigMoves + "번" + (fx.stats.bigMoves <= fx.stats.days * 0.15 ? "뿐이에요" : "이었어요") + ". 대부분의 날은 조금씩 움직여요."
       : "";
     var chk = fxCheckText(fx);
-    return leverageHTML() + (chk ? '<p class="tip fx-check"><b>환전 체크</b> ' + esc(chk) + "</p>" : "") +
+    return moodHTML() + leverageHTML() + (chk ? '<p class="tip fx-check"><b>환전 체크</b> ' + esc(chk) + "</p>" : "") +
       '<h2>환율 이익·손해 계산기</h2>' +
       '<div class="calc"><label>달러 산 환율<span class="inp"><input id="calcRate" inputmode="decimal" autocomplete="off" placeholder="예: 1,380" value="' + esc(st.rate) + '"><span>원</span></span></label>' +
       '<label>산 달러 금액<span class="inp"><span>$</span><input id="calcUsd" inputmode="decimal" autocomplete="off" placeholder="예: 1,000" value="' + esc(st.usd) + '"></span></label></div>' +

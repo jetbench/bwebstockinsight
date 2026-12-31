@@ -107,14 +107,15 @@ def compute_stats(vals, is_rate=False, ret_vals=None):
     hi, lo = max(vals), min(vals)
     st = {
         "ma20": _r(_ma(vals, 20)), "ma50": _r(_ma(vals, 50)),
-        "ma60": _r(_ma(vals, 60)), "ma200": _r(_ma(vals, 200)),
+        "ma60": _r(_ma(vals, 60)), "ma125": _r(_ma(vals, 125)), "ma200": _r(_ma(vals, 200)),
         "hi52": _r(hi), "lo52": _r(lo),
         "ddFromHigh": _r((cur / hi - 1) * 100 if hi else None, 2),
         "pos1y": _r((cur - lo) / (hi - lo) * 100 if hi != lo else 50.0, 1),
         "ret1w": _r(_ret(rv, 5), 2), "ret1m": _r(_ret(rv, 21), 2), "ret3m": _r(_ret(rv, 63), 2),
+        "ret20d": _r(_ret(rv, 20), 2),  # 최근 20거래일 변화(시장 분위기 온도)
         "days": len(vals),
     }
-    for n in (20, 50, 60, 200):
+    for n in (20, 50, 60, 125, 200):
         ma = st[f"ma{n}"]
         st[f"vsMa{n}"] = _r((cur / ma - 1) * 100, 2) if ma else None
     all_rets = [(vals[i] / vals[i - 1] - 1) * 100 for i in range(1, len(vals)) if vals[i - 1]]
