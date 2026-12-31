@@ -472,6 +472,8 @@ def load_manual():
         })
         if e.get("impact") == "holiday":  # 휴장일·조기 폐장(NYSE·KRX 공식)
             out[-1].update({"holidayName": e.get("holidayName"), "closeKst": e.get("closeKst")})
+        if e.get("impact") == "earnings":  # 실적 시즌(회사 공식 IR 에서 확인한 날짜만)
+            out[-1].update({"easy": e.get("easy"), "when": e.get("when"), "srcName": e.get("srcName")})
     # 한국장 시간이 평소와 다른 날(KRX 공식 공시·넥스트레이드 공식 공지에서 확인한 날만)
     for h in raw.get("krxSpecialHours", []):
         srcs = [x for x in h.get("sources", []) if str(x.get("url", "")).startswith("https://")]
@@ -612,7 +614,7 @@ def fetch_calendar():
     evs.sort(key=lambda e: (e["date"], e["time"] or "00:00"))
     cal["events"] = evs
     print(f"  일정: BEA {len(bea)}건 중 {len([e for e in evs if e['kind'] and e['kind'].startswith('bea')])}건, "
-          f"수동(BLS·FOMC·금통위·휴장일·장 시간 변경·세금) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
+          f"수동(BLS·FOMC·금통위·휴장일·장 시간 변경·세금·실적) {len(keep)}건" + (f", 오류 {cal['errors']}" if cal["errors"] else ""))
     return cal
 
 
@@ -799,6 +801,8 @@ def build_sources(records, policy, calendar, tsy_err):
                 "url": "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2201&bbsId=1028&nttSn=1356780", "temp": False})
     out.append({"what": "세금 일정(연금계좌 세액공제 납입 기준: 과세기간 1/1~12/31)", "name": "국가법령정보센터 소득세법 제59조의3·제5조",
                 "url": "https://www.law.go.kr/법령/소득세법/제59조의3", "temp": False})
+    out.append({"what": "미국 실적 시즌 시작일(4분기 첫 대형 은행 실적 발표)", "name": "JPMorgan Chase 투자자 페이지 보도자료(2026-12-18)",
+                "url": "https://www.jpmorganchase.com/ir/news/2026/jpmc-to-host-fourth-quarter-and-full-year-2026-earnings-call", "temp": False})
     out.append({"what": "미국 증시 휴장일·조기 폐장", "name": "뉴욕증권거래소(NYSE) Holidays & Trading Hours",
                 "url": "https://www.nyse.com/markets/hours-calendars", "temp": False})
     out.append({"what": "국내 증시 휴장일", "name": "한국거래소(KRX) 휴장일",

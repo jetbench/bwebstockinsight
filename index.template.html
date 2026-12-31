@@ -1239,7 +1239,7 @@
     var mb = document.getElementById("calMedBtn");
     mb.setAttribute("aria-pressed", String(calMed));
     mb.classList.toggle("primary", calMed);
-    var evs = windowEvents().filter(function (e) { return e.impact === "high" || e.impact === "holiday" || e.impact === "hours" || e.impact === "tax" || (calMed && e.impact === "medium"); });
+    var evs = windowEvents().filter(function (e) { return e.impact === "high" || e.impact === "holiday" || e.impact === "hours" || e.impact === "tax" || e.impact === "earnings" || (calMed && e.impact === "medium"); });
     var html = "";
     if (CAL.error && !(CAL.events || []).length) {
       html = '<p class="muted">일정을 받지 못했어요. 다음 갱신 때 다시 시도합니다.</p>';
@@ -1257,13 +1257,16 @@
           var imp = e.impact === "high" ? '<span class="imp high">높음</span>' : e.impact === "medium" ? '<span class="imp medium">중간</span>' :
             e.impact === "holiday" ? '<span class="hol">' + (e.kind === "nyse_early" ? "일찍 마감" : "휴장") + "</span>" :
             e.impact === "hours" ? '<span class="hol">시간 변경</span>' :
-            e.impact === "tax" ? '<span class="tax">세금</span>' : "";
+            e.impact === "tax" ? '<span class="tax">세금</span>' :
+            e.impact === "earnings" ? '<span class="tax">실적</span>' : "";
           html += '<div class="ev' + (isPast(e) ? " past" : "") + (e.impact === "holiday" ? " holiday" : "") + (e.impact === "hours" ? " hours" : "") + (e.key ? " key" : "") + '">' +
             '<span class="t">' + (e.time || "종일") + "</span>" +
             '<span>' + (e.key ? '<span class="keytag">꼭 볼 지표</span>' : "") + '<span class="c">' + esc(e.country) + '</span><span class="n" title="' + esc(e.titleEn || "") + '">' + esc(e.title) + "</span>" + imp + "</span>" +
             (nums.length ? '<span class="nums">' + nums.join(" · ") + "</span>" : "") +
             (e.impact === "hours" && e.detail ? '<span class="why">' + esc(e.detail) + "</span>" : "") +
-            (whyOf(e) && e.impact !== "holiday" && e.impact !== "hours" && e.impact !== "tax" ? '<span class="why">왜 중요? ' + esc(whyOf(e)) + "</span>" : "") +
+            (e.impact === "earnings" ? '<span class="why">' + esc((e.when ? e.when + ". " : "") + (e.easy || "")) + "</span>" +
+              (/^https:\/\//.test(e.source || "") ? '<a class="src" href="' + esc(e.source) + '" target="_blank" rel="noopener">출처: ' + esc(e.srcName || "회사 공식 발표") + "</a>" : "") : "") +
+            (whyOf(e) && e.impact !== "holiday" && e.impact !== "hours" && e.impact !== "tax" && e.impact !== "earnings" ? '<span class="why">왜 중요? ' + esc(whyOf(e)) + "</span>" : "") +
             (e.impact === "tax" && /^https:\/\//.test(e.source || "") ? '<a class="src" href="' + esc(e.source) + '" target="_blank" rel="noopener">출처: ' + esc(e.source.indexOf("law.go.kr") > 0 ? "국가법령정보센터(소득세법)" : "국세청") + "</a>" : "") +
             (e.impact === "hours" ? '<span class="src">출처: ' + (e.sources || []).filter(function (x) { return /^https:\/\//.test(x.url || ""); }).map(function (x) {
               return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + "</a>"; }).join(" · ") + "</span>" : "") + "</div>";
@@ -1277,7 +1280,7 @@
     html += '<div class="cal-next">' + nx.join(" · ") + "</div>";
     var pend = pendingSchedules(addDays(calStart(), 13));
     if (pend.length) html += '<p class="muted">' + esc(pend.join(" · ")) + "</p>";
-    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). “시간 변경”은 한국장 여는 시간이 평소와 다른 날이에요(한국거래소·넥스트레이드 공식 안내). “세금”은 국세청 안내·법령에 나온 날짜만 알려드려요(줄마다 출처, 세무 상담이 아니에요). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
+    html += '<p class="cal-src">공식 발표 일정만 실어요(미국 노동통계국 BLS·경제분석국 BEA·연준·한국은행). 회색 줄은 휴장일이에요(뉴욕증권거래소 NYSE·한국거래소 KRX 공식 휴장일, 미국은 현지 날짜). “시간 변경”은 한국장 여는 시간이 평소와 다른 날이에요(한국거래소·넥스트레이드 공식 안내). “세금”은 국세청 안내·법령에 나온 날짜만 알려드려요(줄마다 출처, 세무 상담이 아니에요). “실적”은 회사가 공식 발표한 실적 발표 날짜예요(종목 추천이 아니에요). 예상치는 싣지 않고, 발표 수치는 BLS 공식 자료가 있을 때만 보여줘요.</p>';
     body.innerHTML = html;
   }
   document.getElementById("calMedBtn").addEventListener("click", function () { calMed = !calMed; store.set("calMed", calMed); renderCal(); });

@@ -10,6 +10,7 @@
   "krx_hours": "https://kind.krx.co.kr/external/2026/12/17/000119/20261216003059/99303.htm (한국거래소 KIND 기타시장안내 2026-12-17, 2026-12-31 확인: '2027년 연초 개장일(1.4, 월) : 증시 개장식에 따른 매매거래시간 임시변경', '정규장*은 개장시각만 1시간 연기 : 10:00~15:30', '장개시전 시간외시장*은 거래시간을 1시간 순연', '장종료후 시간외시장*은 현행과 동일') · https://www.nextrade.co.kr/menu/notice/view.do?pageIndex=1&scNttNo=49&scBbsKndCode=notice&scNttCl=general (넥스트레이드 공지 2026-12-17 '2026년 연말 시장운영 일정 및 2027년 연초 개장일(1.4) 매매거래시간 안내', 2026-12-31 확인: '프리마켓은 운영하지 않으며, 메인마켓과 대량·바스켓매매시장 모두 10:00:30에 시작하고 종료시각은 현행과 같음')",
   "nts": "https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7708&mi=2307 (국세청 '양도소득세 법정 신고기한', 2026-12-31 확인: 주식 확정 '양도일이 속하는 연도의 다음연도 5.1 ~ 5.31일까지 (국외주식, 파생상품 포함)', 국외주식은 예정신고 면제, '신고·납부 기한이 토요일·일요일·공휴일·근로자의 날인 경우 그 날의 다음 날을 기한으로 함'. 2027-05-31 은 월요일이라 그대로 기한) · https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7707 (국세청 '양도소득세' 안내, 기본공제 250만원)",
   "nts_ye": "https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2201&bbsId=1028&nttSn=1356780 (국세청 보도자료 2026-12-16 '연말정산 꼼꼼하게 챙겨서 혜택으로 돌려받으세요.', 2026-12-31 확인: '연말정산 간소화 서비스는 ’27.1.15.(금) 개통할 예정이다.' · 참고3 주요 일정 '1.15. 연말정산 간소화 서비스 개통'. 2026년 귀속분, 국세청 홈택스. 개통 '예정' 날짜라 1월 별도 보도참고자료가 나오면 다시 확인)",
+  "jpm_ir": "https://www.jpmorganchase.com/ir/news/2026/jpmc-to-host-fourth-quarter-and-full-year-2026-earnings-call (JPMorgan Chase 투자자 페이지 보도자료 2026-12-18 'JPMorganChase to Host Fourth-Quarter and Full-Year 2026 Earnings Call', 2026-12-31 확인: 'on Thursday, January 14, 2027 at 8:30 a.m. (ET)', 'The results are scheduled to be released at approximately 7:00 a.m. (ET).' · https://www.jpmorganchase.com/ir 의 Events & Presentations 'Jan 14, 2027 at 8:30 AM ET'. 미국 대형 은행이 4분기 실적 시즌 첫 발표 → 실적 발표 07:00 ET = 한국 21:00(EST, UTC-5). 화면에는 회사 이름을 쓰지 않고 '대형 은행부터'로만 표시)",
   "law_pension": "https://www.law.go.kr/법령/소득세법/제59조의3 (국가법령정보센터 소득세법 제59조의3 연금계좌세액공제, 2026-12-31 확인: 연금계좌 납입액의 일정 비율을 '해당 과세기간의 종합소득산출세액에서 공제한다', 전환금액은 '납입한 날이 속하는 과세기간의 연금계좌 납입액에 포함한다') · https://www.law.go.kr/법령/소득세법/제5조 (제5조 과세기간: '소득세의 과세기간은 1월 1일부터 12월 31일까지 1년으로 한다.') → 그해 공제받을 납입은 12/31까지"
  },
  "_coverage_comment": "출처별로 공식 일정을 어디까지 확인했는지(이 날짜까지 빠짐없이 넣었음). 이 날짜 뒤는 화면에 '일정 확인 중'으로 나온다. 새해 일정을 넣으면 같이 고친다. BEA 는 공식 JSON 의 마지막 날짜를 자동으로 쓴다.",
@@ -174,6 +175,19 @@
    "kind": "tax_yearend",
    "date": "2027-01-15",
    "title": "연말정산 간소화 자료 조회가 열릴 예정이에요(국세청 홈택스, 2026년분)"
+  },
+  {
+   "date": "2027-01-14",
+   "time": "07:00",
+   "tz": "America/New_York",
+   "country": "미국",
+   "impact": "earnings",
+   "source": "jpm_ir",
+   "srcName": "JPMorgan Chase 투자자 페이지(4분기 실적 발표 일정)",
+   "kind": "earnings_season",
+   "title": "미국 실적 시즌 시작(대형 은행부터)",
+   "easy": "기업들이 3개월 성적표를 내는 기간이에요. 이 기간엔 미국 지수가 평소보다 크게 움직일 수 있어요.",
+   "when": "한국 시간 1/14(목) 밤 9시경 첫 발표"
   },
   {
    "date": "2027-01-18",

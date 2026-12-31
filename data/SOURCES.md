@@ -67,6 +67,14 @@
 | 연금계좌(연금저축·IRP) 세액공제 납입 마감(그해 12/31) | https://www.law.go.kr/법령/소득세법/제59조의3 (소득세법 제59조의3 연금계좌세액공제) · https://www.law.go.kr/법령/소득세법/제5조 (제5조 과세기간) | 2026-12-31 | **넣음** 2027-12-31 한 줄. 제59조의3: 납입액의 일정 비율을 "해당 과세기간의 종합소득산출세액에서 공제한다", 전환금액은 "납입한 날이 속하는 과세기간의 연금계좌 납입액에 포함한다". 제5조: "소득세의 과세기간은 1월 1일부터 12월 31일까지 1년으로 한다." 문구는 날짜 사실만(금액 한도·공제율·상품 언급 없음). |
 | 연말 "올해 손익에 들어가는 마지막 매도일"(미국 T+1·한국 T+2 결제일 기준) | 국세청·국세법령정보시스템·한국거래소에서 찾음 | 2026-12-31 | **넣지 않음.** 일반 원칙(소득세법 시행령 제162조: 양도시기는 대금 청산일)만 확인했고, 해외주식 양도시기를 결제일로 본다는 국세청 해석·안내나 거래소 기준 문서는 찾지 못했다. 국세청 「해외주식과 세금」 책자에는 원화 환산에 "매수, 매도 결제일의 기준환율"을 쓴다는 서식 문구만 있다. 증권사 일반 안내는 쓰지 않기로 해서 보류 |
 
+## 미국 실적 시즌 시작 (2026-12-31)
+
+12/31 18시 회의 결정. 경제 일정에 `실적` 꼬리표(`impact: "earnings"`, 일반 일정: FOMC·CPI 같은 `높음`보다 아래, "중간 포함" 없이도 보임)로 1건 넣는다. 화면 문구에는 회사 이름을 쓰지 않고("대형 은행부터"), 회사 이름은 출처 링크 이름에만 쓴다. 매수·매도 권유 문구 없음. 제3자 실적 캘린더 사이트는 출처로 쓰지 않는다.
+
+| 일정 | 출처 URL | 확인일 | 결과 |
+| --- | --- | --- | --- |
+| 미국 4분기 실적 시즌 시작(첫 대형 은행 실적 발표) | https://www.jpmorganchase.com/ir/news/2026/jpmc-to-host-fourth-quarter-and-full-year-2026-earnings-call (JPMorgan Chase 투자자 페이지 보도자료 2026-12-18 "JPMorganChase to Host Fourth-Quarter and Full-Year 2026 Earnings Call") · https://www.jpmorganchase.com/ir (Events & Presentations "JPMorganChase Fourth-Quarter 2026 Earnings Conference Call — Jan 14, 2027 at 8:30 AM ET") | 2026-12-31 | **넣음** 2027-01-14(목) 07:00 ET = 한국 21:00(겨울 EST, UTC-5). 본문 "on Thursday, January 14, 2027 at 8:30 a.m. (ET)", "The results are scheduled to be released at approximately 7:00 a.m. (ET)." → 화면 "한국 시간 1/14(목) 밤 9시경 첫 발표" |
+
 ## 출처별 근거
 
 ### 미국 재무부 — Daily Treasury Par Yield Curve Rates
