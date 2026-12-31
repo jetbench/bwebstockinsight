@@ -141,7 +141,10 @@
   .action b { color: var(--sub); font-weight: 700; margin-right: 4px; }
   button.q { min-height: 22px; min-width: 22px; width: 22px; height: 22px; padding: 0; margin-left: 6px; font-size: 12px; font-weight: 700;
     color: var(--sub); border-radius: 50%; vertical-align: 1px; line-height: 1; }
-  .gloss { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--chip); font-size: 13px; line-height: 1.55; }
+  .gloss { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--chip); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+  .gloss .gloss-why { display: block; margin-top: 6px; }
+  .card > .gloss { grid-column: 1 / -1; }
+  .mkt-wrap > .gloss { margin-top: 8px; }
   .range .ends.top { margin: 0 0 4px; font-weight: 600; }
   .card .desc { grid-area: desc; font-size: 12px; color: var(--sub); margin-top: 1px; }
   .ev .why { grid-column: 2; font-size: 12px; color: var(--sub); }
@@ -377,7 +380,7 @@
       <button type="button" class="q" id="freshQ" aria-expanded="false" aria-controls="freshInfo" aria-label="갱신 주기 안내">?</button>
     </div>
     <div class="fresh-info" id="freshInfo" hidden></div>
-    <div class="mkt-now" id="mktNow" aria-label="지금 열린 시장"></div>
+    <div class="mkt-wrap q-host"><div class="mkt-now" id="mktNow" aria-label="지금 열린 시장"></div></div>
   </header>
 
   <nav class="chips" id="lenses" aria-label="내 목적"></nav>
@@ -557,25 +560,59 @@
    * 용어 사전 — 화면의 "?" 버튼이 여기 설명을 펼쳐 보여준다.
    * ===================================================================== */
   var GLOSSARY = {
-    fx: ["원/달러 환율", "1달러를 사는 데 드는 원화예요. 숫자가 낮을수록 달러가 싸서 미국 주식을 살 때 유리해요."],
-    avg: ["최근 평균 가격", "최근 50일·200일 동안의 평균 가격이에요. 지금 값이 평균보다 높으면 오르는 흐름, 낮으면 내려가는 흐름으로 봐요."],
-    range: ["1년 중 위치", "최근 1년 동안의 가장 낮은 값과 가장 높은 값 사이에서 지금 어디쯤인지예요. 막대의 점이 왼쪽이면 싼 편, 오른쪽이면 비싼 편이에요."],
-    vix: ["시장 불안 지수 (VIX)", "미국 주식시장이 앞으로 얼마나 출렁일 거라고 예상하는지 보여주는 숫자예요. 15 미만이면 차분, 20 이상이면 불안, 30 이상이면 공포로 봐요."],
-    us10y: ["미국 10년 국채 금리", "미국 정부가 10년 동안 돈을 빌릴 때의 이자율이에요. 이게 빠르게 오르면 기술주처럼 미래 성장에 기대는 주식이 부담을 받아요."],
-    sox: ["미국 반도체 지수 (SOX)", "미국에 상장된 주요 반도체 회사들의 주가를 묶은 지수예요. 한국 증시는 반도체 비중이 커서 이 지수를 따라가는 경우가 많아요."],
-    foreign: ["원화 가치와 외국인", "원/달러가 오르면 원화 가치가 떨어진 거예요. 그러면 외국인 투자자는 한국 주식에서 환손해를 보게 돼 파는 경우가 많아요."],
-    dxy: ["달러 힘 (달러인덱스)", "유로·엔 등 세계 주요 통화와 비교한 달러의 힘이에요. 달러가 강해지면 보통 투자자들이 위험을 피하고 있다는 뜻으로 봐요."],
-    spread: ["경기 경고등 (장단기 금리차)", "10년 금리에서 2년 금리를 뺀 값이에요. 보통은 0보다 크지만, 0보다 작아지면(역전) 경기가 나빠질 수 있다는 경고 신호로 자주 언급돼요."],
-    gold: ["금", "대표적인 안전자산이에요. 시장이 불안할 때 찾는 사람이 많아져 값이 오르는 경우가 많아요."],
-    asia: ["아시아 증시", "일본(니케이)과 중국(상해) 증시예요. 한국장과 같은 시간대라 분위기를 함께 타는 경우가 많아요."],
-    fomc: ["FOMC (미국 금리 결정 회의)", "미국 중앙은행(연준)이 1년에 8번 모여 기준금리를 정하는 회의예요. 결과는 한국시간 새벽(보통 3~4시)에 나오고, 전 세계 주식·환율이 크게 움직이는 경우가 많아요."],
-    bok: ["금통위 (한국 금리 결정)", "한국은행 금융통화위원회가 1년에 8번 한국 기준금리를 정해요. 대출금리와 원/달러 환율에 영향을 줘요."],
-    rateGap: ["한미 금리차", "미국 기준금리와 한국 기준금리의 차이예요. 미국이 더 높으면 더 높은 이자를 찾아 돈이 달러로 옮겨가기 쉬워 원화가 약해지는 경우가 많아요."],
-    kospi: ["코스피·코스닥", "코스피는 삼성전자 같은 큰 회사 중심의 한국 대표 지수, 코스닥은 중소·성장 기업 중심 지수예요."],
-    lev: ["레버리지(2배·3배) ETF와 음의 복리", "레버리지 ETF는 지수의 '하루' 등락을 2배·3배로 따라가요. 매일 새로 배수를 적용하기 때문에, 오르내림을 반복하면 지수가 제자리로 돌아와도 손실이 쌓일 수 있어요(음의 복리). 예: 지수가 하루 +10%, 다음 날 −9.1%면 지수는 제자리지만, 3배는 +30% 뒤 −27.3%라 약 −5.5%가 돼요. 시장이 크게 출렁일수록 이 차이가 커져요. 오래 들고 있으면 지수 수익률의 2배·3배가 되지 않을 수 있어요."],
-    leader: ["주도주 (요즘 어디가 강해요?)", "요즘 시장에서 다른 주식보다 더 많이 오르며 시장을 이끈 주식 무리를 주도주라고 불러요. 여기서는 최근 1개월·3개월 동안 어느 쪽이 더 많이 올랐는지(덜 내렸는지)만 비교해요. 지난 흐름일 뿐이라 앞으로도 그럴지는 알 수 없어요."],
-    mood: ["시장 분위기 온도", "미국 주식시장 분위기가 겁먹었는지 들떴는지를 0~100으로 나타낸, 우리 사이트가 계산한 값이에요. 네 가지를 각각 0~100점으로 바꿔 평균했어요. ① 불안 지수(VIX)가 낮을수록 ② S&P500이 최근 125거래일(약 6개월) 평균보다 높이 있을수록 ③ 최근 20거래일(약 한 달) 동안 많이 올랐을수록 ④ 돈이 국채·금 같은 안전자산으로 덜 몰릴수록(국채 금리·금값이 덜 오르거나 내릴 때 — 국채를 많이 사면 금리가 내려가요) 점수가 높아요. 25 미만 많이 겁먹었어요, 25~45 조심하는 분위기, 45~55 보통, 55~75 낙관적이에요, 75 이상 과열 조심. 분위기를 보여줄 뿐 앞으로 오를지 내릴지 알려주지는 않아요. CNN 공포·탐욕 지수와는 계산 방법이 달라요."],
-    trendUs: ["미국 증시 흐름", "S&P500(미국 대표 500개 회사)과 나스닥(기술주 중심)이 최근 평균 가격보다 위에 있는지로 흐름을 판단해요."]
+    // [제목, 한 줄 뜻, 내 주식에 왜 중요해요?] — 예측·권유 없이 '~경우가 많아요' 수준으로만 쓴다
+    fx: ["원/달러 환율", "1달러를 사는 데 드는 원화예요. 숫자가 낮을수록 달러가 싸요.",
+      "미국 주식은 달러로 사요. 같은 주식도 환율이 높을 때 사면 원화가 더 들고, 나중에 환율이 내려 있으면 주가가 그대로여도 원화로는 손해가 날 수 있어요."],
+    avg: ["최근 평균 가격 (단기 50일·장기 200일)", "주식시장이 열린 날(거래일) 기준 최근 50일·200일 종가의 평균이에요. 125거래일은 약 6개월, 20거래일은 약 한 달이에요. 지금 값이 평균보다 높으면 오르는 흐름, 낮으면 내려가는 흐름으로 봐요.",
+      "평균보다 한참 아래면 시장이 지쳐 있는 경우가 많고, 평균 위에 있으면 분위기가 좋은 경우가 많아요. 평균은 지난 가격이라 앞으로를 알려주지는 않아요."],
+    range: ["1년 중 위치", "최근 1년 동안 가장 낮은 값과 가장 높은 값 사이에서 지금 어디쯤인지예요. '아래에서 8%'는 1년 최저에 가깝다는 뜻이에요. 막대의 점이 왼쪽이면 낮은(싼) 편, 오른쪽이면 높은(비싼) 편이에요.",
+      "지금 값이 1년 기준으로 싼 쪽인지 비싼 쪽인지 감을 잡는 데 써요. 싼 편이라고 꼭 오르거나, 비싼 편이라고 꼭 내리는 건 아니에요."],
+    vix: ["시장 불안 지수 (VIX)", "미국 S&P500이 앞으로 한 달쯤 얼마나 출렁일 거라고 시장이 예상하는지 보여주는 숫자예요. 15 미만이면 차분, 20 이상이면 불안, 30 이상이면 공포로 봐요.",
+      "VIX가 갑자기 뛰는 날은 미국·한국 주식이 함께 크게 흔들리는 경우가 많아요. 낮으면 시장이 차분하다는 뜻이에요."],
+    us10y: ["미국 10년 국채 금리", "미국 정부가 10년 동안 돈을 빌릴 때 내는 이자예요. 전 세계 금리의 기준처럼 쓰여요. 변화는 bp로 적어요(1bp = 0.01%포인트).",
+      "오르면 성장주(기술주)에 부담이 되는 경우가 많아요. 안전한 국채 이자가 높아지면 먼 미래 이익에 기대는 주식의 매력이 상대적으로 줄기 때문이에요."],
+    us2y: ["미국 2년 국채 금리", "미국 정부가 2년 동안 돈을 빌릴 때 내는 이자예요. 기간이 짧아서 앞으로 1~2년 기준금리가 어떻게 될지에 대한 시장 예상이 많이 담겨요.",
+      "2년 금리가 기준금리보다 꽤 높으면 시장이 금리 인상을, 꽤 낮으면 인하를 예상하는 경우가 많아요. 금리 예상이 바뀌면 주가와 환율도 함께 움직이는 경우가 많아요."],
+    fedRate: ["기준금리 (범위·상단·중간값)", "중앙은행이 정하는 기본 이자율이에요. 미국은 '4.00~4.25%'처럼 0.25%p 폭의 범위로 정하고, 큰 쪽 숫자를 상단, 가운데 값을 중간값이라고 해요. 한국은 숫자 하나로 정해요.",
+      "기준금리가 오르면 대출·예금 이자가 따라 오르고, 주식보다 예금·채권이 매력적으로 보여 주가에 부담이 되는 경우가 많아요. 내리면 그 반대인 경우가 많아요."],
+    bp: ["%p(퍼센트포인트)와 bp", "%p는 % 숫자끼리 뺀 차이예요. 금리가 3%에서 4%가 되면 '1%p 올랐다'고 해요(33% 오른 게 아니에요). 수익률 비교의 '차이 5%p'도 두 수익률을 뺀 값이에요. bp는 %p의 100분의 1이에요(1bp = 0.01%p, 25bp = 0.25%p).",
+      "금리는 0.25%p만 바뀌어도 대출 이자·주가·환율이 함께 움직이는 경우가 많아서, 작은 변화도 bp 단위로 자세히 봐요."],
+    sox: ["미국 반도체 지수 (SOX)", "미국에 상장된 주요 반도체 회사들의 주가를 묶은 지수예요(필라델피아 반도체 지수).",
+      "한국 증시는 삼성전자·SK하이닉스 같은 반도체 비중이 커서, 간밤 이 지수가 크게 움직이면 다음 날 한국장도 같은 방향으로 출발하는 경우가 많아요."],
+    foreign: ["원화 가치와 외국인", "원/달러가 오르면 원화 가치가 떨어진 거예요(1달러를 사는 데 원화가 더 들어요).",
+      "원화가 약해지면 외국인 투자자는 한국 주식에서 환손해를 보게 돼 파는 경우가 많고, 외국인 비중이 큰 대형주와 코스피가 함께 약해지는 경우가 많아요."],
+    dxy: ["달러 힘 (달러인덱스)", "유로·엔 등 세계 주요 통화와 비교한 달러의 힘이에요. 숫자가 오르면 달러가 강해진 거예요.",
+      "달러가 강해지면 원/달러 환율도 오르는 경우가 많아, 미국 주식 환전 부담이 커지고 한국 증시에서는 외국인 돈이 빠지기 쉬워요. 투자자들이 위험을 피하는 신호로 보기도 해요."],
+    spread: ["경기 경고등 (장단기 금리차)", "10년 금리에서 2년 금리를 뺀 값이에요. 보통은 0보다 크지만, 0보다 작아지면(역전) 경기가 나빠질 수 있다는 경고 신호로 자주 언급돼요.",
+      "역전이 길어지면 경기 걱정이 커져 주식시장이 조심스러워지는 경우가 많아요. 다만 언제 경기가 나빠질지 정확한 시점을 알려주지는 않아요."],
+    gold: ["금", "대표적인 안전자산이에요. 이자는 없지만 어느 나라 돈에도 묶이지 않아 오래 가치를 지키는 수단으로 여겨져요.",
+      "시장이 불안할 때 찾는 사람이 많아져 값이 오르는 경우가 많아서, 금이 크게 오르면 투자자들이 겁먹었다는 신호로 보기도 해요."],
+    safe: ["안전자산", "시장이 불안할 때 사람들이 찾는 비교적 안전한 자산이에요. 금, 미국 국채, 달러가 대표적이에요. 국채를 사려는 사람이 많아지면 국채 금리는 내려가요.",
+      "돈이 안전자산으로 몰리면(금값↑·국채 금리↓) 주식에서 돈이 빠지는 중인 경우가 많고, 덜 몰리면 주식에 우호적인 분위기인 경우가 많아요."],
+    asia: ["아시아 증시", "일본(니케이)과 중국(상해) 증시예요.",
+      "한국장과 같은 시간대에 열려서, 일본·중국 증시가 크게 움직이면 코스피도 같은 분위기를 타는 경우가 많아요."],
+    fomc: ["FOMC (미국 금리 결정 회의)", "미국 중앙은행(연준)이 1년에 8번 모여 기준금리를 정하는 회의예요. 결과는 한국시간 새벽(보통 3~4시)에 나와요.",
+      "결과나 발표문이 시장 예상과 다르면 다음 날 아침 한국 증시와 원/달러 환율까지 크게 움직이는 경우가 많아요."],
+    bok: ["금통위 (한국 금리 결정)", "한국은행 금융통화위원회가 1년에 8번 한국 기준금리를 정해요.",
+      "한국 금리가 내리면 대출 이자 부담이 줄어 주식시장에 우호적인 경우가 많지만, 미국과 금리 차이가 커져 원화가 약해지기도 해요."],
+    rateGap: ["한미 금리차", "미국 기준금리와 한국 기준금리의 차이예요(여기서는 미국 범위의 상단과 비교해요).",
+      "미국이 더 높으면 더 높은 이자를 찾아 돈이 달러로 옮겨가기 쉬워 원화가 약해지는 경우가 많아요. 그러면 미국 주식 환전 부담이 커지고, 외국인이 한국 주식을 덜 사는 경우가 많아요."],
+    kospi: ["코스피·코스닥", "코스피는 삼성전자 같은 큰 회사 중심의 한국 대표 지수, 코스닥은 중소·성장 기업 중심 지수예요.",
+      "내 국내 주식이 시장 전체와 같이 움직이는지, 혼자 다르게 움직이는지 비교하는 기준이 돼요."],
+    lev: ["레버리지(2배·3배) ETF와 음의 복리", "ETF는 지수를 따라가도록 만든 펀드를 주식처럼 사고파는 상품이에요. 레버리지 ETF는 지수의 '하루' 등락을 2배·3배로 따라가요. 매일 새로 배수를 적용하기 때문에, 오르내림을 반복하면 지수가 제자리로 돌아와도 손실이 쌓일 수 있어요(음의 복리). 예: 지수가 하루 +10%, 다음 날 −9.1%면 지수는 제자리지만, 3배는 +30% 뒤 −27.3%라 약 −5.5%가 돼요.",
+      "시장이 크게 출렁일수록 이 차이가 커져요. 오래 들고 있으면 지수 수익률의 2배·3배가 되지 않는 경우가 많아요."],
+    vol: ["변동성", "가격이 얼마나 크게 오르내리는지를 나타낸 숫자예요. 여기서는 최근 20거래일의 하루 등락 폭을 1년 기준으로 바꿔 %로 적었어요. 27%면 하루에 평균 ±1.7%쯤 움직였다는 뜻이에요.",
+      "변동성이 클수록 하루에 크게 오르고 크게 내리는 날이 많아요. 2배·3배로 따라가는 상품은 변동성이 클 때 손실이 더 쌓이기 쉬워요."],
+    session: ["정규장·프리마켓·NXT", "정규장은 거래소가 정한 기본 거래 시간이에요(한국 9:00~15:30, 미국은 한국 시간 23:30~06:00, 서머타임 땐 22:30~05:00). 프리마켓은 정규장 전, 애프터마켓은 정규장 뒤에 따로 거래하는 시간이에요. NXT(넥스트레이드)는 한국의 두 번째 주식 거래소로 아침 8:00~8:50 프리마켓, 저녁 8시까지 애프터마켓을 열어요. 휴장은 거래소가 쉬는 날이에요.",
+      "정규장 밖 시간엔 거래하는 사람이 적어 가격이 크게 튀는 경우가 많아요. 코스피·S&P500 같은 지수의 종가는 정규장 기준이에요."],
+    adj: ["배당락과 배당 조정 가격", "배당락은 배당 받을 권리가 없어지는 날이에요. 그날 주가는 배당만큼 내려가서 시작하는 경우가 많아요. 배당 조정 가격은 지난 가격을 배당만큼 맞춰서, 이렇게 내려간 것을 손실로 세지 않게 한 가격이에요.",
+      "배당을 많이 주는 주식은 배당락 날 주가가 내려 보여도 배당금을 받으니 실제 손해와는 달라요. 그래서 기간 수익률을 비교할 땐 배당 조정 가격이 더 정확한 경우가 많아요."],
+    leader: ["주도주 (요즘 어디가 강해요?)", "요즘 시장에서 다른 주식보다 더 많이 오르며 시장을 이끈 주식 무리를 주도주라고 불러요. 여기서는 최근 1개월·3개월 동안 어느 쪽이 더 많이 올랐는지(덜 내렸는지)만 비교해요.",
+      "요즘 돈이 어느 쪽으로 몰렸는지 보여줘서, 내 주식이 강했던 쪽인지 약했던 쪽인지 비교해 볼 수 있어요. 지난 흐름일 뿐이라 앞으로도 그럴지는 알 수 없어요."],
+    mood: ["시장 분위기 온도", "미국 주식시장 분위기가 겁먹었는지 들떴는지를 0~100으로 나타낸, 우리 사이트가 계산한 값이에요. 네 가지를 각각 0~100점으로 바꿔 평균했어요. ① 불안 지수(VIX)가 낮을수록 ② S&P500이 최근 125거래일(약 6개월) 평균보다 높이 있을수록 ③ 최근 20거래일(약 한 달) 동안 많이 올랐을수록 ④ 돈이 국채·금 같은 안전자산으로 덜 몰릴수록(국채 금리·금값이 덜 오르거나 내릴 때 — 국채를 많이 사면 금리가 내려가요) 점수가 높아요. 25 미만 많이 겁먹었어요, 25~45 조심하는 분위기, 45~55 보통, 55~75 낙관적이에요, 75 이상 과열 조심. CNN 공포·탐욕 지수와는 계산 방법이 달라요.",
+      "분위기가 한쪽으로 치우칠수록 작은 소식에도 주가가 크게 반응하는 경우가 많아요. 분위기를 보여줄 뿐 앞으로 오를지 내릴지 알려주지는 않아요."],
+    trendUs: ["미국 증시 흐름", "S&P500(미국 대표 500개 회사)과 나스닥(기술주 중심)이 최근 평균 가격(단기 50일·장기 200일)보다 위에 있는지로 흐름을 판단해요.",
+      "미국 증시 흐름은 내 미국 주식 계좌는 물론, 다음 날 한국 증시 출발 분위기로도 이어지는 경우가 많아요."]
   };
 
   /* ---------- 판단 도우미 ---------- */
@@ -859,7 +896,7 @@
         storm: "급하게 움직이기보다 쉬어가는 편이 좋은 날이에요"
       }[w.key];
       var lines = [
-        [usNight ? "간밤 미국" : "지난 미국장", nq && sp ? "나스닥 " + cpct(nq.changePct) + ", S&P500 " + cpct(sp.changePct) + " " + (sp.changePct + nq.changePct >= 0 ? "올랐어요" : "내렸어요") +
+        [usNight ? "간밤 미국" : "지난 미국장", nq && sp ? "나스닥 " + cpct(nq.changePct) + ", S&P500 " + cpct(sp.changePct) + " " + (sp.changePct >= 0 && nq.changePct >= 0 ? "올랐어요" : sp.changePct < 0 && nq.changePct < 0 ? "내렸어요" : "엇갈렸어요") +
           (usNight || !lastDate(sp) ? "" : " (" + shortDate(lastDate(sp)) + " 마감)") : "데이터 없음"],
         krClosed ? ["오늘 한국", "오늘 국내장은 쉬어요 · 다음 거래일 " + shortDate(nextKrxDay(today)) + (night.missing ? "" : " (" + esc(night.short) + ")")]
           : krxSession().phase === "closed" ? ["오늘 한국", krCloseText()]
@@ -918,7 +955,7 @@
       else if (cautions.length === 1) { head = cautions[0].headline.replace(/ → .*/, "") + " — 나머지는 괜찮아요"; action = "이 신호 하나만 조심해서 보면 되는 정도예요"; }
       else { head = "조심할 신호가 " + cautions.length + "개 있어요 (" + cautions.map(function (s) { return s.title.replace(/ \(.*\)/, ""); }).join(", ") + ")"; action = "현금 비중·분산 같은 위험 관리를 한 번 점검해 볼 만한 날이에요"; }
       var lv = cautions.length >= 2 ? "caution" : cautions.length ? "neutral" : "good";
-      return { kicker: "안전자산·위험 신호 점검", head: head, action: action, icon: lv, iconLevel: lv, lines: [], extra: "" };
+      return { kicker: "안전자산·위험 신호 점검", kickerQ: "safe", head: head, action: action, icon: lv, iconLevel: lv, lines: [], extra: "" };
     },
     rates: function () {
       var m = nextMeeting(POLICY.fomc || []), mood = fedMood();
@@ -953,7 +990,7 @@
     if (!r || r.pos == null) return "";
     var p = Math.max(0, Math.min(100, r.pos));
     return '<div class="range" role="img" aria-label="' + esc((label ? label + " " : "") + "1년 범위 중 " + Math.round(p) + "% 위치") + '">' +
-      '<div class="ends top"><span>← ' + esc(r.ends[0]) + "</span><span>" + esc(label ? label + " 1년 범위" : "1년 범위") + "</span><span>" + esc(r.ends[1]) + " →</span></div>" +
+      '<div class="ends top"><span>← ' + esc(r.ends[0]) + "</span><span>" + esc(label ? label + " 1년 범위" : "1년 범위") + qBtn("range") + "</span><span>" + esc(r.ends[1]) + " →</span></div>" +
       '<div class="track"><span class="dot" style="left:' + p.toFixed(1) + '%"></span></div>' +
       '<div class="ends"><span>' + num(r.lo, r.d) + "</span><span>" + num(r.hi, r.d) + "</span></div></div>";
   }
@@ -965,7 +1002,7 @@
       '<div class="headline">' + esc(s.headline) + "</div>" +
       '<div class="value' + (s.valueSmall ? " small" : "") + '">' + esc(s.value) + "</div>" +
       rangeHTML(s.range, s.rangeLabel) +
-      '<div class="reason"><b>왜?</b> ' + esc(s.why) + "</div>";
+      '<div class="reason"><b>왜?</b> ' + esc(s.why) + (/평균/.test(s.why) ? qBtn("avg") : "") + "</div>";
   }
   function renderLens() {
     Array.prototype.forEach.call(lensEl.children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.lens === currentLens)); });
@@ -977,7 +1014,7 @@
       (hrs.length ? '<div class="hol-line" role="note"><b>장 시간 안내</b> ' + hrs.map(esc).join(" · ") + "</div>" : "") +
       (hol.length ? '<div class="hol-line" role="note"><b>휴장 안내</b> ' + hol.map(esc).join(" · ") + "</div>" : "") +
       '<div class="verdict"><div class="icon ' + c.iconLevel + '">' + ICONS[c.icon] + "</div>" +
-      '<div><div class="kicker">' + esc(c.kicker) + '</div><div class="head">' + esc(c.head) + "</div></div></div>" +
+      '<div><div class="kicker">' + esc(c.kicker) + (c.kickerQ ? qBtn(c.kickerQ) : "") + '</div><div class="head">' + esc(c.head) + "</div></div></div>" +
       '<div class="action"><b>' + esc(c.actionLabel || "그래서?") + "</b> " + esc(c.action) + "</div>" +
       (c.why ? '<div class="action why-line"><b>오늘 왜?</b> ' + esc(c.why) + "</div>" : "") +
       (c.lines.length ? '<ul class="lines">' + c.lines.map(function (l) { return '<li><span class="k">' + l[0] + "</span><span>" + l[1] + "</span></li>"; }).join("") + "</ul>" : "") +
@@ -1012,7 +1049,7 @@
     var q = e.target.closest("button.q");
     if (!q) return;
     e.stopPropagation();
-    var host = q.closest(".sig, .card, .panel") || q.parentNode;
+    var host = q.closest(".q-host, .sig, .card, .panel") || q.parentNode;
     var open = host.querySelector(':scope > .gloss[data-term="' + q.dataset.term + '"]');
     Array.prototype.forEach.call(host.querySelectorAll(":scope > .gloss"), function (g) { g.remove(); });
     Array.prototype.forEach.call(host.querySelectorAll("button.q"), function (b) { b.setAttribute("aria-expanded", "false"); });
@@ -1020,7 +1057,8 @@
     var g = GLOSSARY[q.dataset.term];
     var div = document.createElement("div");
     div.className = "gloss"; div.dataset.term = q.dataset.term;
-    div.innerHTML = "<b>" + esc(g[0]) + "</b> " + esc(g[1]);
+    div.innerHTML = "<b>" + esc(g[0]) + "</b> " + esc(g[1]) +
+      (g[2] ? '<span class="gloss-why"><b>내 주식에 왜 중요해요?</b> ' + esc(g[2]) + "</span>" : "");
     host.appendChild(div);
     q.setAttribute("aria-expanded", "true");
   });
@@ -1223,7 +1261,7 @@
     box.innerHTML = marketChips().map(function (c) {
       return '<span class="mkt ' + c.cls + '"><span class="mkt-dot" aria-hidden="true"></span><b>' + esc(c.name) + "</b> " + esc(c.state) +
         ' <span class="mkt-sub">' + esc(c.sub) + "</span></span>";
-    }).join("") + '<span class="mkt-note">한국 시간 · 이 기기 시계 기준</span>';
+    }).join("") + qBtn("session") + '<span class="mkt-note">한국 시간 · 이 기기 시계 기준</span>';
   }
   function nextOf(re) {
     var xs = (CAL.events || []).filter(function (e) { return re.test(e.title) && !isPast(e); });
@@ -1329,7 +1367,8 @@
     SPREAD: "0보다 작으면 경기 둔화 경고", VIX: "시장 불안 지수, 높을수록 불안", N225: "일본 대표 지수",
     SSE: "중국 본토 대표 지수", HSI: "홍콩 대표 지수", BTC: "대표 가상자산", SOX: "미국 반도체 회사 지수, 한국 증시와 연동"
   };
-  function descHTML(m) { return '<div class="desc">' + esc(DESC[m.id] || m.groupName) + "</div>"; }
+  var CARD_Q = { USDKRW: "fx", DXY: "dxy", GOLD: "gold", US10Y: "us10y", US2Y: "us2y", SPREAD: "spread", VIX: "vix", SOX: "sox", KS11: "kospi", KQ11: "kospi" };
+  function descHTML(m) { return '<div class="desc">' + esc(DESC[m.id] || m.groupName) + (CARD_Q[m.id] ? qBtn(CARD_Q[m.id]) : "") + "</div>"; }
   function cardHTML(m) {
     var ctl = '<div class="ctl">' +
       '<button type="button" class="mv" data-mv="-1" aria-label="' + esc(m.name) + ' 앞으로">↑</button>' +
@@ -1696,11 +1735,11 @@
       return '<li data-lev="' + o.id + '" data-stage="' + st + '"><span class="k">' + esc(x.name) + '</span><span><span class="' + lvCls + '">' + mood + "</span><br>" +
         esc(ex + gap) + '<br><span class="muted">' + esc(shortDate(x.from) + " → " + shortDate(x.asOf) + " 실제 일간 수익률로 한 가상 계산") + "</span></span></li>";
     }).join("");
-    return '<div class="lev"><h2>레버리지 ETF 주의 체크 ' + qBtn("lev") + " " + tmpTag({ src: "yahoo" }) + "</h2>" +
+    return '<div class="lev q-host"><h2>레버리지 ETF 주의 체크 ' + qBtn("lev") + " " + tmpTag({ src: "yahoo" }) + "</h2>" +
       '<ul class="lines leader-lines">' + rows + "</ul>" +
       '<p class="tip"><b>왜 그래요?</b> 2배·3배 상품은 지수의 <b>하루</b> 등락을 배수로 따라가요. 오르내림을 반복하면 지수가 제자리여도 손실이 쌓일 수 있어요. 예: 지수 +10% → −9.1%(제자리)일 때 3배는 +30% → −27.3%로 약 −5.5%.</p>' +
       '<p class="muted">가상 계산이에요: 수수료·이자·환율은 빼고, 지수의 실제 하루 수익률에 2배·3배를 곱해 이어 붙였어요. 실제 상품 결과와는 다를 수 있어요. 출렁임은 ' +
-      RULES.leverage.calm + "% 미만 잔잔, " + RULES.leverage.rough + "% 이상 크게 출렁임으로 봐요(1년 기준 변동성). 특정 상품을 사라거나 팔라는 뜻이 아니에요.</p></div>";
+      RULES.leverage.calm + "% 미만 잔잔, " + RULES.leverage.rough + "% 이상 크게 출렁임으로 봐요(1년 기준 변동성" + qBtn("vol") + "). 특정 상품을 사라거나 팔라는 뜻이 아니에요.</p></div>";
   }
   /* =====================================================================
    * 시장 분위기 온도 — 이미 받는 데이터(VIX, S&P500, 미 10년 금리, 금)로 우리 사이트가 계산한 0~100 값.
@@ -1757,19 +1796,20 @@
     var vix = m.items[0], ma = m.items[1];
     return m.score + "점 · " + MOOD_KO[m.band] + (vix.missing ? "" : " (VIX " + num(ok("VIX").value, 1) + (ma.missing ? "" : ", S&P500 " + ma.text) + ")") + " · 우리 사이트 계산";
   }
+  var MOOD_Q = { vix: "vix", ma125: "avg", safe: "safe" };
   function moodHTML() {
     var m = moodOf();
     var head = '<h2>시장 분위기 온도 ' + qBtn("mood") + " " + tmpTag({ src: "yahoo" }) + "</h2>";
     var foot = '<p class="muted mood-note">우리 사이트가 계산한 값이에요. CNN 공포·탐욕 지수와는 달라요. ' +
       '<a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noopener">CNN 공포·탐욕 지수 페이지</a>' +
       " · 분위기를 보여줄 뿐, 사라거나 팔라는 뜻이 아니에요.</p>";
-    if (m.missing) return '<div class="mood">' + head + '<p class="muted">데이터를 다 받지 못해 이번에는 계산하지 않았어요.</p>' + foot + "</div>";
+    if (m.missing) return '<div class="mood q-host">' + head + '<p class="muted">데이터를 다 받지 못해 이번에는 계산하지 않았어요.</p>' + foot + "</div>";
     var rows = m.items.map(function (x) {
       if (x.missing) return '<li data-mood="' + x.key + '"><span class="k">' + esc(x.name) + '</span><span class="muted">받지 못함</span></li>';
-      return '<li data-mood="' + x.key + '"><span class="k">' + esc(x.name) + '</span><span class="mood-pt">' + x.score + '점</span><span>' + esc(x.text) + "</span></li>";
+      return '<li data-mood="' + x.key + '"><span class="k">' + esc(x.name) + qBtn(MOOD_Q[x.key]) + '</span><span class="mood-pt">' + x.score + '점</span><span>' + esc(x.text) + "</span></li>";
     }).join("");
     var p = Math.max(0, Math.min(100, m.score));
-    return '<div class="mood" data-score="' + m.score + '" data-band="' + m.band + '">' + head +
+    return '<div class="mood q-host" data-score="' + m.score + '" data-band="' + m.band + '">' + head +
       '<div class="mood-top"><span class="mood-num">' + m.score + '<small>/100</small></span><span class="mood-lv mood-' + m.band + '">' + esc(MOOD_KO[m.band]) + "</span></div>" +
       '<p class="mood-say">' + esc(MOOD_SAY[m.band]) + "</p>" +
       '<div class="mood-gauge" role="img" aria-label="' + esc("시장 분위기 온도 100점 중 " + m.score + "점, " + MOOD_KO[m.band]) + '">' +
@@ -1882,12 +1922,12 @@
   }
   function leaderHTML() {
     var rows = leaderRows();
-    return '<div class="leader"><h2>요즘 어디가 강해요? ' + qBtn("leader") + " " + tmpTag({ src: "yahoo" }) + "</h2>" +
+    return '<div class="leader q-host"><h2>요즘 어디가 강해요? ' + qBtn("leader") + " " + tmpTag({ src: "yahoo" }) + "</h2>" +
       '<ul class="lines leader-lines">' + rows.map(function (x) {
         return '<li data-lead="' + x.key + '"><span class="k">' + esc(x.label) + "</span><span><b>" + esc(x.r ? x.r.text : "받지 못함") + "</b><br>" +
           '<span class="muted">' + esc(x.detail) + "</span></span></li>";
       }).join("") + "</ul>" +
-      '<p class="muted">차이가 ' + num(RULES.leader.samePp, 0) + "%p 안쪽이면 비슷하다고 봐요. 지난 흐름일 뿐 앞으로도 그렇다는 뜻은 아니고, 특정 종목을 사라는 뜻도 아니에요. 국내 반도체는 삼성전자·SK하이닉스 두 종목의 수익률 평균으로 계산했어요(배당 조정 가격 기준)." +
+      '<p class="muted">차이가 ' + num(RULES.leader.samePp, 0) + "%p" + qBtn("bp") + " 안쪽이면 비슷하다고 봐요. 지난 흐름일 뿐 앞으로도 그렇다는 뜻은 아니고, 특정 종목을 사라는 뜻도 아니에요. 국내 반도체는 삼성전자·SK하이닉스 두 종목의 수익률 평균으로 계산했어요(배당 조정 가격 기준" + qBtn("adj") + ")." +
       leaderAsOf() + "</p></div>";
   }
   function leaderAsOf() { // 같은 날짜끼리 비교했다는 안내
@@ -2082,10 +2122,10 @@
       html += '<div class="cd-row"><span class="cd-d' + (big ? " big" : "") + '">' + ddayText(d) + "</span>" +
         '<span class="cd-t">다음 미국 금리 결정(FOMC)' + qBtn("fomc") + "<br><b>" + esc(meetLabel(m)) + " 발표</b>" + (m.sep ? ' <span class="sep-tag">점도표 나오는 회의</span>' : "") + "</span></div>";
     } else html += '<p class="muted">다음 FOMC 일정 확인 중이에요(연준 공식 일정이 나오면 넣어요).</p>';
-    html += '<div class="cd-line">지금 미국 기준금리 <b>' + (f ? fedRangeText(f) : "받지 못함") + "</b>" +
+    html += '<div class="cd-line">지금 미국 기준금리' + qBtn("fedRate") + ' <b>' + (f ? fedRangeText(f) : "받지 못함") + "</b>" +
       (f && f.changes && f.changes.length ? ' <span class="muted">(마지막 변경 ' + esc(f.changes[f.changes.length - 1].date) + ", " + bpWord(f.changes[f.changes.length - 1].changeBp) + ")</span>" : "") + "</div>";
     if (POLICY.fedError) html += '<div class="muted">' + esc(POLICY.fedError) + "</div>";
-    if (mood) html += '<div class="cd-line">' + esc(mood.text) + '<div class="muted">' + esc(mood.why) + "</div></div>";
+    if (mood) html += '<div class="cd-line">' + esc(mood.text) + '<div class="muted">' + esc(mood.why) + qBtn("us2y") + "</div></div>";
     return html;
   }
   function renderPolicyCard() {
@@ -2115,7 +2155,7 @@
   }
   function ratesExtraHTML() {
     var f = POLICY.fed, k = POLICY.korea, html = "";
-    html += "<h2>지금 미국 기준금리</h2>";
+    html += "<h2>지금 미국 기준금리" + qBtn("fedRate") + "</h2>";
     if (f) {
       html += '<div class="rate-big">' + fedRangeText(f) + ' <span class="muted">(' + esc(f.asOf) + " 기준)</span></div>" +
         '<p class="muted">연준은 기준금리를 하나의 숫자가 아니라 0.25%p 폭의 범위로 정해요. 아래는 최근 ' + Math.min(6, f.changes.length) + "번의 변경이에요.</p>" + stepBarsHTML(f.changes);
