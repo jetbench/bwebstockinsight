@@ -69,6 +69,16 @@
   .fresh.stale { background: var(--caution-bg); border-color: var(--caution); }
   .fresh.stale .fresh-dot { background: var(--caution); border-radius: 1px; transform: rotate(45deg); }
   .fresh.stale .fresh-text span { color: var(--caution); font-weight: 700; }
+  .mkt-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; }
+  .mkt { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--card);
+    border: 1px solid var(--line); max-width: 100%; box-sizing: border-box; line-height: 1.35; }
+  .mkt b { font-weight: 800; }
+  .mkt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sub); flex: 0 0 auto; opacity: .55; }
+  .mkt.on .mkt-dot { background: var(--good); opacity: 1; }
+  .mkt.pre .mkt-dot { background: var(--good); opacity: 1; border-radius: 1px; transform: rotate(45deg); width: 7px; height: 7px; }
+  .mkt-sub { color: var(--sub); }
+  .mkt-note { font-size: 12px; color: var(--sub); }
+  @media (max-width: 480px) { .mkt-note { display: none; } .mkt { font-size: 12.5px; padding: 4px 9px; border-radius: 12px; } }
   .fresh-info { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.6; }
   .fresh-info ul { list-style: none; margin: 8px 0; padding: 0; }
   .fresh-info li { display: flex; gap: 10px; padding: 3px 0; }
@@ -343,6 +353,7 @@
       <button type="button" class="q" id="freshQ" aria-expanded="false" aria-controls="freshInfo" aria-label="갱신 주기 안내">?</button>
     </div>
     <div class="fresh-info" id="freshInfo" hidden></div>
+    <div class="mkt-now" id="mktNow" aria-label="지금 열린 시장"></div>
   </header>
 
   <nav class="chips" id="lenses" aria-label="내 목적"></nav>
@@ -640,6 +651,12 @@
       var p = sox.changePct, lv = "neutral", h = "간밤 미국 반도체는 잠잠했어요 → 오늘 한국장에 큰 영향은 없을 듯", short = "미국 반도체 잠잠";
       if (p >= RULES.overnight.strong) { lv = "good"; h = "간밤 미국 반도체가 강했어요 → 오늘 한국장 출발에 좋은 편"; short = "미국 반도체 강세"; }
       else if (p <= RULES.overnight.weak) { lv = "caution"; h = "간밤 미국 반도체가 약했어요 → 오늘 한국장 출발에 부담"; short = "미국 반도체 약세"; }
+      // 장 마감 뒤·휴장일엔 '오늘 출발' 대신 다음 거래일 출발로 말한다
+      var kss = krxSession();
+      if (kss.phase === "closed" || kss.phase === "holiday") {
+        var nd = nextKrxDay(kss.date), nl = nd === addDays(kss.date, 1) ? "내일" : shortDate(nd);
+        h = h.replace(/ → 오늘 한국장/, " → " + nl + " 한국장");
+      }
       return { key: "night", term: "sox", title: "간밤 미국 반도체 → 오늘 한국장", level: lv, headline: h, short: short,
         value: "반도체 " + pctText(p),
         why: (nq ? "나스닥 " + pctText(nq.changePct) + " · " : "") + "한국 증시는 반도체 비중이 커서 미국 반도체 흐름을 따라가는 편이에요",
@@ -806,6 +823,7 @@
         [usNight ? "간밤 미국" : "지난 미국장", nq && sp ? "나스닥 " + cpct(nq.changePct) + ", S&P500 " + cpct(sp.changePct) + " " + (sp.changePct + nq.changePct >= 0 ? "올랐어요" : "내렸어요") +
           (usNight || !lastDate(sp) ? "" : " (" + shortDate(lastDate(sp)) + " 마감)") : "데이터 없음"],
         krClosed ? ["오늘 한국", "오늘 국내장은 쉬어요 · 다음 거래일 " + shortDate(nextKrxDay(today)) + (night.missing ? "" : " (" + esc(night.short) + ")")]
+          : krxSession().phase === "closed" ? ["오늘 한국", krCloseText()]
           : ["오늘 한국", night.missing ? "데이터 없음" : esc(night.headline)],
         ["어디가 강해?", leaderSummary() ? esc(leaderSummary()) : "데이터 없음"]
       ].concat(levSummary() ? [["레버리지 주의", esc(levSummary())]] : []).concat([
@@ -845,7 +863,12 @@
         caution: "급하게 사고팔기보다 지켜보는 편이 좋은 날이에요" }[lv];
       var tk = kstToday();
       if (krxClosed(tk)) action = "오늘 국내장은 쉬어요. 다음 거래일 " + shortDate(nextKrxDay(tk)) + " 전에 다시 확인해 보세요 (아래는 마지막 거래일 기준)";
-      return { kicker: "오늘 한국장 점검", head: (krxClosed(tk) ? "마지막 거래일 기준 한국장 분위기는 " : "오늘 한국장 분위기는 ") + mood + (why.length ? " (" + why.join(" · ") + ")" : ""), action: action,
+      var after = !krxClosed(tk) && krxSession().phase === "closed", ksd = lastDate(ok("KS11"));
+      if (after) action = "오늘 장은 끝났어요. 다음 거래일 " + shortDate(nextKrxDay(tk)) + " 전에 다시 확인해 보세요";
+      var lead = krxClosed(tk) ? "마지막 거래일 기준 한국장 분위기는 "
+        : after ? (ksd === tk ? "오늘 한국장은 코스피 " + pctText(ok("KS11").changePct) + "로 마쳤어요 · 분위기는 " : "오늘 한국장은 마감했어요(마감 숫자는 아직 없어 " + (ksd ? shortDate(ksd) + " 기준" : "지난 숫자") + ") · 분위기는 ")
+        : "오늘 한국장 분위기는 ";
+      return { kicker: "오늘 한국장 점검", head: lead + mood + (why.length ? " (" + why.join(" · ") + ")" : ""), action: action,
         icon: lv, iconLevel: lv, lines: [], extra: "" };
     },
     safe: function (sigs) {
@@ -1066,6 +1089,101 @@
       else if (before) out.push(shortDate(e.date) + " " + e.easy);
     });
     return out;
+  }
+  /* ---------- 지금 열린 시장(브라우저 시계 기준) ----------
+     한국: 공식 휴장일(krx_holiday)·평소와 다른 장 시간(krx_hours: 개장·마감·넥스트레이드 프리마켓 여부).
+     평소 정규장 09:00~15:30, 넥스트레이드(NXT) 프리마켓 08:00~08:50, 애프터마켓 15:30~20:00(간단히).
+     미국: NYSE 공식 휴장일(nyse_holiday)·조기 폐장(nyse_early, 13:00 ET). 날짜는 미국 동부 현지 기준.
+     프리마켓 04:00~09:30, 정규장 09:30~16:00, 애프터 16:00~20:00(ET). 서머타임(3월 둘째 일요일~11월 첫째 일요일)은 직접 계산 */
+  function hmAdd(hm, min) { var t = (+hm.slice(0, 2) * 60 + +hm.slice(3, 5) + min + 1440 * 2) % 1440; return (t < 600 ? "0" : "") + Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + t % 60; }
+  function krxHours(d) {
+    var h = (CAL.events || []).filter(function (e) { return e.kind === "krx_hours" && e.date === d; })[0];
+    return { open: (h && h.open) || "09:00", close: (h && h.close) || "15:30", nxtPre: h ? h.nxtPremarket !== false : true, special: !!h };
+  }
+  // 한국장 지금 상태: { phase: holiday|pre|open|closed, date, hours }
+  function krxSession(ep) {
+    var k = new Date((ep == null ? Date.now() : ep) + 9 * 3600e3), d = k.toISOString().slice(0, 10), hm = k.toISOString().slice(11, 16);
+    if (krxClosed(d)) return { phase: "holiday", date: d, hm: hm };
+    var h = krxHours(d);
+    return { phase: hm < h.open ? "pre" : hm < h.close ? "open" : "closed", date: d, hm: hm, hours: h };
+  }
+  function nthSunday(y, mo, n) { var d = new Date(Date.UTC(y, mo, 1)); return 1 + (7 - d.getUTCDay()) % 7 + (n - 1) * 7; }
+  // 미국 동부 시각이 서머타임인지(현지 2시 전환, UTC 로 비교)
+  function usDst(ep) {
+    var y = new Date(ep).getUTCFullYear();
+    var start = Date.UTC(y, 2, nthSunday(y, 2, 2), 7), end = Date.UTC(y, 10, nthSunday(y, 10, 1), 6);
+    return ep >= start && ep < end;
+  }
+  function nyseClosed(d) { return /[토일]/.test(wdOf(d)) || !!holidayOn("nyse_holiday", d); }
+  // 미국장 지금 상태: { phase: holiday|pre|regular|after|closed, date(ET), kstOpen, kstClose, early }
+  function usSession(ep) {
+    ep = ep == null ? Date.now() : ep;
+    var off = usDst(ep) ? -4 : -5, et = new Date(ep + off * 3600e3), d = et.toISOString().slice(0, 10), hm = et.toISOString().slice(11, 16);
+    var early = !!holidayOn("nyse_early", d), close = early ? "13:00" : "16:00", afterEnd = early ? "17:00" : "20:00";
+    var toKst = function (x) { return hmAdd(x, (9 - off) * 60); };
+    var r = { date: d, hm: hm, early: early, kstOpen: toKst("09:30"), kstClose: toKst(close), kstAfterEnd: toKst(afterEnd), kstPre: toKst("04:00") };
+    if (nyseClosed(d)) r.phase = "holiday";
+    else r.phase = hm < "04:00" ? "closed" : hm < "09:30" ? "pre" : hm < close ? "regular" : hm < afterEnd ? "after" : "closed";
+    return r;
+  }
+  function nextNyseDay(d) { var x = addDays(d, 1); for (var i = 0; i < 15 && nyseClosed(x); i++) x = addDays(x, 1); return x; }
+  // 미국 현지 날짜 d 의 정규장 시작을 한국 날짜로(서머타임 땐 같은 날 22:30, 아니면 23:30)
+  function usOpenKstLabel(d, ref) {
+    var off = usDst(Date.parse(d + "T14:00:00Z")) ? -4 : -5, hm = hmAdd("09:30", (9 - off) * 60);
+    return (d === ref ? "오늘 " : shortDate(d) + " ") + hm;
+  }
+  // 오늘 한국장 마감 뒤 한 줄: 마감 숫자가 오늘 것이면 "~로 마쳤어요", 아직이면 날짜를 붙여 지난 숫자임을 밝힌다
+  function krCloseText() {
+    var ks = ok("KS11"), kq = ok("KQ11"), td = kstToday();
+    if (!ks) return "오늘 한국장은 마쳤어요 · 숫자 데이터 없음";
+    var fresh = function (m) { return m && lastDate(m) === td; };
+    if (fresh(ks)) return "오늘 한국장은 코스피 " + cpct(ks.changePct) + (fresh(kq) ? ", 코스닥 " + cpct(kq.changePct) : "") + "로 마쳤어요";
+    return "오늘 한국장은 마쳤어요 · 마감 숫자는 아직 없어요 (" + shortDate(lastDate(ks)) + " 코스피 " + cpct(ks.changePct) + ")";
+  }
+  function marketChips() {
+    var now = Date.now(), k = krxSession(now), u = usSession(now), td = kstToday(), out = [];
+    // 한국
+    var kt, kl, ks = "off";
+    if (k.phase === "holiday") {
+      var nd = nextKrxDay(k.date), nh = krxHours(nd);
+      kt = "휴장"; kl = shortDate(nd) + " " + nh.open + " 개장";
+    } else if (k.phase === "pre") {
+      var h = k.hours, nxtOn = h.nxtPre && k.hm >= "08:00" && k.hm < "08:50";
+      kt = nxtOn ? "장 전 · NXT 프리마켓 중" : "장 전"; ks = nxtOn ? "pre" : "off";
+      kl = h.open + " 개장" + (h.special ? "(평소와 달라요)" : "") + (!h.nxtPre ? " · NXT 프리마켓 없음" : "");
+    } else if (k.phase === "open") {
+      kt = "장중"; ks = "on"; kl = k.hours.close + " 마감";
+    } else {
+      var nd2 = nextKrxDay(k.date), nh2 = krxHours(nd2), aft = k.hm < "20:00";
+      kt = "마감"; ks = aft ? "pre" : "off";
+      kl = (aft ? "NXT 애프터 20:00까지 · " : "") + (nd2 === addDays(td, 1) ? "내일" : shortDate(nd2)) + " " + nh2.open + " 개장";
+    }
+    out.push({ name: "한국장", state: kt, cls: ks, sub: kl });
+    // 미국(한국 시간으로)
+    var ut, ul, us = "off", reg = "정규장 " + u.kstOpen + "~" + u.kstClose + (u.early ? "(일찍 마감)" : "");
+    if (u.phase === "holiday") {
+      ut = "휴장"; ul = "다음 정규장 " + usOpenKstLabel(nextNyseDay(u.date), td);
+    } else if (u.phase === "pre") {
+      ut = "프리마켓"; us = "pre"; ul = reg;
+    } else if (u.phase === "regular") {
+      ut = "정규장"; us = "on"; ul = u.kstClose + " 마감" + (u.early ? "(일찍 마감하는 날)" : "");
+    } else if (u.phase === "after") {
+      ut = "애프터마켓"; us = "pre"; ul = u.kstAfterEnd + "까지 · 정규장 끝";
+    } else {
+      // 현지 자정~04시(한국 오후)이거나 20시 뒤. 다음 정규장: 오늘(현지) 아직 안 열렸으면 오늘, 아니면 다음 거래일
+      var nd3 = u.hm < "04:00" ? u.date : nextNyseDay(u.date);
+      ut = "마감"; ul = "다음 정규장 " + usOpenKstLabel(nd3, td);
+    }
+    out.push({ name: "미국장", state: ut, cls: us, sub: ul });
+    return out;
+  }
+  function renderMarketNow() {
+    var box = document.getElementById("mktNow");
+    if (!box) return;
+    box.innerHTML = marketChips().map(function (c) {
+      return '<span class="mkt ' + c.cls + '"><span class="mkt-dot" aria-hidden="true"></span><b>' + esc(c.name) + "</b> " + esc(c.state) +
+        ' <span class="mkt-sub">' + esc(c.sub) + "</span></span>";
+    }).join("") + '<span class="mkt-note">한국 시간 · 이 기기 시계 기준</span>';
   }
   function nextOf(re) {
     var xs = (CAL.events || []).filter(function (e) { return re.test(e.title) && !isPast(e); });
@@ -1452,6 +1570,8 @@
   });
   renderFresh();
   setInterval(renderFresh, 60e3);
+  renderMarketNow();
+  setInterval(renderMarketNow, 30e3);
   var fails = MARKETS.filter(function (m) { return m.error; }).map(function (m) { return m.name; });
   var srcs = DATA.sources || [];
   document.getElementById("footer").innerHTML =

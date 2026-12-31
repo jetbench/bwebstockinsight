@@ -130,12 +130,58 @@ def compute_stats(vals, is_rate=False, ret_vals=None):
     return st
 
 
+FILLED_LAST = {}  # 심볼 -> 날짜: 일봉 종가가 비어 같은 Yahoo 응답의 마감 시세로 채운 날
+
+
+def _fill_last_close(hist, tk, symbol):
+    """Yahoo 지수 일봉은 장이 끝난 뒤에도 하루 넘게 마지막 행 Close 가 NaN 인 채로 오는 일이 있다
+    (2026-12-30 코스피·닛케이·상하이: 시가·거래량은 있고 종가만 비어 있음 -> 그 행을 버려 12/29 기준으로 보였음).
+    같은 응답의 메타(regularMarketPrice, regularMarketTime)가 그 날짜의 정규장 마감 뒤 값이면 그 값으로 채운다.
+    출처는 그대로 Yahoo. 장중(마감 전)이면 채우지 않는다."""
+    try:
+        import pandas as pd
+        last = hist.index[-1]
+        md = tk.history_metadata or {}
+        price, mtime = md.get("regularMarketPrice"), md.get("regularMarketTime")
+        if price is None or mtime is None or md.get("instrumentType") not in ("INDEX", "EQUITY", "ETF"):
+            return hist
+        mtime = mtime.tz_convert(last.tz) if hasattr(mtime, "tz_convert") else mtime
+        end = ((md.get("currentTradingPeriod") or {}).get("regular") or {}).get("end")
+        if md.get("exchangeTimezoneName") == "Asia/Seoul":
+            # Yahoo 는 한국 정규장 끝을 15:00 으로 주지만 실제 마감은 15:30(동시호가 뒤)
+            krx_end = pd.Timestamp(f"{mtime.date()} 15:30").tz_localize(last.tz)
+            end = krx_end if end is None or end < krx_end else end
+        now = datetime.now(timezone.utc)
+        closed = (end is not None and mtime >= end) or mtime.date() < now.astimezone(last.tz).date()
+        if not closed:
+            return hist
+        if mtime.date() > last.date():
+            # 그 거래일 일봉 행 자체가 아직 없음(2026-12-30 코스닥) -> 마감 시세로 한 행 덧붙임
+            row = pd.DataFrame({c: [float("nan")] for c in hist.columns},
+                               index=pd.DatetimeIndex([pd.Timestamp(mtime.date()).tz_localize(last.tz)], name=hist.index.name))
+            hist = pd.concat([hist, row])
+            last = hist.index[-1]
+        elif mtime.date() != last.date() or not math.isnan(float(hist["Close"].iloc[-1])):
+            return hist
+        hist = hist.copy()
+        hist.iloc[-1, hist.columns.get_loc("Close")] = float(price)
+        if "Adj Close" in hist and math.isnan(float(hist["Adj Close"].iloc[-1])):
+            hist.iloc[-1, hist.columns.get_loc("Adj Close")] = float(price)
+        FILLED_LAST[symbol] = last.strftime("%Y-%m-%d")
+        print(f"  보정 {symbol}: {FILLED_LAST[symbol]} 일봉 종가 없음 -> 같은 Yahoo 응답의 마감 시세 {price}")
+    except Exception as e:  # noqa: BLE001
+        print(f"  보정 건너뜀 {symbol}: {e}")
+    return hist
+
+
 def fetch_one(symbol: str, mult: float, adj: bool = False):
     """1년 일봉 종가. Yahoo Close 는 액면분할은 반영, 배당은 미반영.
     adj=True 면 (dates, vals, adj_vals): adj_vals 는 배당 조정 종가(Adj Close, 같은 날짜) — 개별 종목·ETF 수익률용."""
-    hist = yf.Ticker(symbol).history(period="1y", interval="1d", auto_adjust=False)
+    tk = yf.Ticker(symbol)
+    hist = tk.history(period="1y", interval="1d", auto_adjust=False)
     if hist is None or hist.empty or "Close" not in hist:
         raise RuntimeError("빈 데이터")
+    hist = _fill_last_close(hist, tk, symbol)
     # 마감 전·미확정 행(Close 가 비어 있음)은 뺀다
     hist = hist[hist["Close"].notna()]
     if len(hist) < 2:
@@ -169,6 +215,8 @@ def build_record(id_, symbol, name, group, unit, dates, vals, note=None):
     }
     if note:
         rec["note"] = note
+    if FILLED_LAST.get(symbol) == dates[-1]:
+        rec["lastFromQuote"] = dates[-1]  # 마지막 날 종가는 Yahoo 마감 시세(일봉 종가가 비어 있어서)
     return rec
 
 

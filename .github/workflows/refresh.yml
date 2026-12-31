@@ -69,6 +69,8 @@ jobs:
           print(f"- generatedAt: {d['generatedAt']}")
           print(f"- 지표: 성공 {d['okCount']} / 실패 {d['failCount']} {failed if failed else ''}")
           print(f"- 경제 일정: {len(d['calendar']['events'])}건, 오류: {d['calendar']['error']}")
+          filled = [f"{m['name']}({m['lastFromQuote']})" for m in d["markets"] if m.get("lastFromQuote")]
+          print(f"- 일봉 종가가 비어 마감 시세로 채움: {', '.join(filled) if filled else '없음'}")
           print(f"- 관심 종목 후보: {len(d.get('stocks') or [])}개")
           sec = d.get("sectors") or {}
           print("- 업종(주도주 체크): " + ", ".join(f"{k} {'실패 ' + str(v.get('error')) if v.get('error') else '성공'}" for k, v in sec.items()))
