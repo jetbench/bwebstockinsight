@@ -256,6 +256,8 @@
   .calc .inp:focus-within { outline: 2px solid var(--down); outline-offset: 1px; }
   .calc-res { font-size: 17px; font-weight: 600; margin: 12px 0 4px; }
   .tip { font-size: 13px; margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: var(--chip); line-height: 1.55; }
+  .fx-be-foot { display: block; margin-top: 3px; font-size: 11.5px; }
+  .fx-be-link { white-space: nowrap; }
   .tip b { margin-right: 4px; }
   .leader, .lev, .mood { margin-bottom: 16px; }
   .mood h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -468,6 +470,10 @@
     donG: 3.75,                             // 한 돈 = 3.75g
     // 미국 주식 탭 '환전 체크' 한 줄: 원/달러 1년 위치(pos1y)가 highPos 이상이면 높은 편, lowPos 이하면 낮은 편, 사이는 보통(예측·단정 없이 일반 안내만)
     fxCheck: { highPos: 70, lowPos: 30 },
+    // 미국 주식 탭 '원화 기준 본전' 한 줄(2027-01-01 회의): 1년 전 환율(1년 일봉 중 365일 전에 가장 가까운 거래일, fetch 의 yearAgo) 대비
+    // 환율 변화 = 지금 ÷ 1년 전 − 1, 본전 수익률 = 1년 전 ÷ 지금 − 1. 그 날이 minDays~maxDays일 전이 아니면(데이터 부족) 숨김.
+    // 변화가 flatPct(%) 미만이면 '거의 같아요'. 환율만 계산(수수료·세금 제외), 환전 권유 없음
+    fxBreakeven: { minDays: 330, maxDays: 400, flatPct: 0.05 },
     // "오늘 왜?" 한 줄: 데이터만으로 원인 힌트(단정 금지, 뉴스 사용 안 함)
     // movePct: 코스피·S&P500·나스닥 중 이만큼(%) 넘게 움직인 지수만 설명. 나머지는 원인 후보가 '같은 방향으로' 이만큼 움직였을 때만 꼽음
     // 주도주 이동 체크('요즘 어디가 강해요?'): 1개월·3개월 수익률 차이(%p). 두 기간 모두 samePp 미만이면 '비슷해요'.
@@ -1729,6 +1735,19 @@
     else say = "1년 중 보통 수준이에요. 급하지 않다면 필요한 만큼 나눠서 바꾸는 방법이 무난해요.";
     return where + ". " + say;
   }
+  function fxBreakevenHTML(fx) { // 1년 전 환전해 산 미국 주식이 원화로 본전이려면 달러로 몇 % 올라야 하나(환율만)
+    var y = fx && fx.yearAgo, R = RULES.fxBreakeven;
+    if (!y || !(y.value > 0) || !(fx.value > 0) || !isFinite(y.value) || !isFinite(fx.value) || !(y.days >= R.minDays && y.days <= R.maxDays)) return "";
+    var chg = (fx.value / y.value - 1) * 100, be = (y.value / fx.value - 1) * 100;
+    var c = rnd(chg, 1), b = rnd(be, 1), say;
+    var ago = "1년 전(약 " + num(y.value, 0) + "원)";
+    if (Math.abs(chg) < R.flatPct || c === 0) say = ago + "과 환율이 거의 같아요. 1년 전 환전해 산 미국 주식은 달러 수익률이 원화 수익률과 거의 같아요";
+    else if (chg < 0) say = ago + "보다 환율이 " + num(Math.abs(c), 1) + "% 내렸어요. 1년 전 환전해 산 미국 주식은 달러로 " + num(b, 1) + "% 넘게 올라야 원화로 본전이에요";
+    else say = ago + "보다 환율이 " + num(c, 1) + "% 올랐어요. 1년 전 환전해 산 미국 주식은 환율 덕에 원화로는 " + num(c, 1) + "% 더 이익이에요. 달러로 " + num(Math.abs(b), 1) + "%까지 내려도 원화로는 본전이에요";
+    return '<p class="tip fx-be" data-chg="' + c + '" data-be="' + b + '"><b>원화 기준 본전</b> ' + esc(say) + "(환율만 계산, 수수료·세금 제외)" +
+      '<small class="muted fx-be-foot">1년 전 = ' + esc(y.date.replace(/-/g, ".")) + " 종가 · 지금 " + num(fx.value, 0) + "원 · " +
+      '<a href="#fxCalc" class="fx-be-link">내 환율로 계산하기 →</a></small></p>';
+  }
   /* =====================================================================
    * 레버리지 ETF 주의 체크 — 지금 출렁임(vol20) + '매일 2배·3배로 따라갔다면' 가상 계산(수수료·이자 제외).
    * 특정 상품 이름·권유 없음. 기준 RULES.leverage
@@ -1850,8 +1869,8 @@
       ? "원/달러가 하루에 " + num(fx.stats.bigMovePct, 0) + "% 넘게 움직인 날은 최근 1년(" + fx.stats.days + "거래일) 중 " + fx.stats.bigMoves + "번" + (fx.stats.bigMoves <= fx.stats.days * 0.15 ? "뿐이에요" : "이었어요") + ". 대부분의 날은 조금씩 움직여요."
       : "";
     var chk = fxCheckText(fx);
-    return moodHTML() + leverageHTML() + (chk ? '<p class="tip fx-check"><b>환전 체크</b> ' + esc(chk) + "</p>" : "") +
-      '<h2>환율 이익·손해 계산기</h2>' +
+    return moodHTML() + leverageHTML() + (chk ? '<p class="tip fx-check"><b>환전 체크</b> ' + esc(chk) + "</p>" : "") + fxBreakevenHTML(fx) +
+      '<h2 id="fxCalc">환율 이익·손해 계산기</h2>' +
       '<div class="calc"><label>달러 산 환율<span class="inp"><input id="calcRate" inputmode="decimal" autocomplete="off" placeholder="예: 1,380" value="' + esc(st.rate) + '"><span>원</span></span></label>' +
       '<label>산 달러 금액<span class="inp"><span>$</span><input id="calcUsd" inputmode="decimal" autocomplete="off" placeholder="예: 1,000" value="' + esc(st.usd) + '"></span></label></div>' +
       '<div id="calcOut" aria-live="polite">' + fxCalcResult() + "</div>" +

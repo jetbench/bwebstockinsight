@@ -198,6 +198,19 @@ def fetch_one(symbol: str, mult: float, adj: bool = False):
     return dates, vals, avals
 
 
+def year_ago(dates, vals):
+    """1년 일봉 중 마지막 날의 365일 전에 가장 가까운 거래일(같으면 더 오래된 날)과 그 종가.
+    데이터가 1년이 안 되면 가장 오래된 날이 고른 날이 된다(화면이 RULES 기준으로 숨길지 정한다)."""
+    if len(dates) < 2:
+        return None
+    last = datetime.strptime(dates[-1], "%Y-%m-%d")
+    best = min(range(len(dates)), key=lambda i: (abs((last - datetime.strptime(dates[i], "%Y-%m-%d")).days - 365), i))
+    if not vals[best]:
+        return None
+    return {"date": dates[best], "value": _r(vals[best]),
+            "days": (last - datetime.strptime(dates[best], "%Y-%m-%d")).days}
+
+
 SERIES = {}  # 주도주 비교·레버리지 계산용 1년 종가(수익률 기준값): id -> (dates, vals)
 
 
@@ -214,6 +227,8 @@ def build_record(id_, symbol, name, group, unit, dates, vals, note=None):
         "asOf": f"{dates[-1]} 기준", "error": None,
         "stats": compute_stats(vals, is_rate=(group == "rate")),
     }
+    if group == "fx":
+        rec["yearAgo"] = year_ago(dates, vals)  # 원화 기준 본전(미국 주식 탭)
     if note:
         rec["note"] = note
     if FILLED_LAST.get(symbol) == dates[-1]:
