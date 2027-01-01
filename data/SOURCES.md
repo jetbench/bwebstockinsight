@@ -75,6 +75,14 @@
 | --- | --- | --- | --- |
 | 미국 4분기 실적 시즌 시작(첫 대형 은행 실적 발표) | https://www.jpmorganchase.com/ir/news/2026/jpmc-to-host-fourth-quarter-and-full-year-2026-earnings-call (JPMorgan Chase 투자자 페이지 보도자료 2026-12-18 "JPMorganChase to Host Fourth-Quarter and Full-Year 2026 Earnings Call") · https://www.jpmorganchase.com/ir (Events & Presentations "JPMorganChase Fourth-Quarter 2026 Earnings Conference Call — Jan 14, 2027 at 8:30 AM ET") | 2026-12-31 | **넣음** 2027-01-14(목) 07:00 ET = 한국 21:00(겨울 EST, UTC-5). 본문 "on Thursday, January 14, 2027 at 8:30 a.m. (ET)", "The results are scheduled to be released at approximately 7:00 a.m. (ET)." → 화면 "한국 시간 1/14(목) 밤 9시경 첫 발표" |
 
+## CES 2027 (2027-01-01)
+
+1/1 22시 회의 결정. 경제 일정에 `중간` 중요도 + `행사` 꼬리표(`impact: "medium"`, `kind: "expo"`)로 1건 넣는다. "중간 포함"을 켰을 때만 보이고, 주말 '이번 주 한 장'의 다음 주 큰 일정(중요도 높음만)에는 들어가지 않는다. 화면 문구에 회사·종목 이름 없음, 매수·매도 권유 문구 없음. 주최 측(CTA) 공식 사이트만 출처로 쓴다.
+
+| 일정 | 출처 URL | 확인일 | 결과 |
+| --- | --- | --- | --- |
+| CES 2027(세계 가전·IT 전시회, 라스베이거스) | https://www.ces.tech/plan-your-visit/dates-and-hours/ (CTA 공식 'Dates and Hours') · https://www.ces.tech/about-ces/about-ces/ (About CES "CES 2027: Jan. 6-9, 2027") · https://www.ces.tech/ ("January 6-9", "Las Vegas, NV") | 2027-01-01 | **넣음** 전시 2027-01-06(수) 10:00 ~ 01-09(토) 16:00 라스베이거스 현지(PST, UTC-8) = 한국 1/7(목) 03:00 ~ 1/10(일) 09:00. 미디어 데이 1/4~1/5("Media Only")는 따로 싣지 않음. 화면 "한국 시간 1/7(목) 새벽 ~ 1/10(일)", 1/7 03:00 줄에 표시. 회의에서 받은 날짜와 같음 |
+
 ## 출처별 근거
 
 ### 미국 재무부 — Daily Treasury Par Yield Curve Rates

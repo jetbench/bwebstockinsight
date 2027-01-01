@@ -487,8 +487,8 @@ def load_manual():
         })
         if e.get("impact") == "holiday":  # 휴장일·조기 폐장(NYSE·KRX 공식)
             out[-1].update({"holidayName": e.get("holidayName"), "closeKst": e.get("closeKst")})
-        if e.get("impact") == "earnings":  # 실적 시즌(회사 공식 IR 에서 확인한 날짜만)
-            out[-1].update({"easy": e.get("easy"), "when": e.get("when"), "srcName": e.get("srcName")})
+        if e.get("impact") == "earnings" or e.get("kind") == "expo":  # 실적 시즌(회사 공식 IR)·행사(주최 측 공식 사이트)에서 확인한 날짜만
+            out[-1].update({"easy": e.get("easy"), "when": e.get("when"), "srcName": e.get("srcName"), "tag": e.get("tag")})
     # 한국장 시간이 평소와 다른 날(KRX 공식 공시·넥스트레이드 공식 공지에서 확인한 날만)
     for h in raw.get("krxSpecialHours", []):
         srcs = [x for x in h.get("sources", []) if str(x.get("url", "")).startswith("https://")]
