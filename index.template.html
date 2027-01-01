@@ -120,6 +120,19 @@
   .extra { margin-top: 10px; font-size: 13px; color: var(--sub); }
   .extra b { color: var(--text); }
 
+  /* 주말 '이번 주 한 장' */
+  .weekly .kicker { font-size: 12px; color: var(--sub); }
+  .weekly .head { font-size: 17px; font-weight: 700; line-height: 1.45; margin-top: 2px; word-break: keep-all; overflow-wrap: anywhere; }
+  .wk-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  .wk-chip { background: var(--chip); border-radius: 10px; padding: 7px 8px; min-width: 0; }
+  .wk-chip .n { display: block; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wk-chip .v { display: block; font-size: 16px; font-weight: 700; }
+  .wk-chip .d { display: block; font-size: 11px; color: var(--sub); }
+  .wk-ev { margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); list-style: none; font-size: 14px; }
+  .wk-ev li { padding: 2px 0; overflow-wrap: anywhere; }
+  .wk-ev .t { color: var(--sub); font-size: 13px; }
+  .weekly .foot { margin-top: 8px; font-size: 12px; color: var(--sub); }
+
   /* 신호 카드 */
   .sigs { display: grid; grid-template-columns: 1fr; gap: 10px; }
   @media (min-width: 560px) { .sigs { grid-template-columns: 1fr 1fr; } }
@@ -389,6 +402,7 @@
 
   <nav class="chips" id="lenses" aria-label="내 목적"></nav>
 
+  <section class="panel weekly" id="weekly" aria-label="이번 주 한 장" hidden></section>
   <section class="panel" id="verdict" aria-live="polite"></section>
   <section class="panel policy-card" id="policyCard" aria-label="다음 미국 금리 결정" hidden></section>
   <section class="sigs" id="sigs" aria-label="판단 근거 신호"></section>
@@ -495,6 +509,11 @@
       bands: [[25, "fear"], [45, "careful"], [55, "normal"], [75, "optimistic"], [Infinity, "hot"]],
       minItems: 3
     },
+    // 주말 '이번 주 한 장' 카드(2027-01-01 회의): KST 토·일 종일 + 월요일 mondayUntil(한국 정규장 시작, 그날 장 시간이 다르면 그 개장 시각) 전까지만 보인다.
+    // 주간 등락률 = 직전 주 마지막 거래일 종가 대비 그 주 마지막 거래일 종가. |등락률| <= flatPct(%) 이면 '거의 그대로'.
+    // 한국(코스피·코스닥)·미국(S&P500·나스닥)은 두 지수가 한쪽은 오르고 한쪽은 내리면 '엇갈렸어요', 아니면 움직인 쪽 방향.
+    // 거래일이 fullDays 보다 적은 칩은 '거래일 ○일'을 작게. 다음 주 일정은 중요도 높음(impact high)만 최대 maxEvents 개(꼭 볼 지표 먼저)
+    weekly: { mondayUntil: "09:00", flatPct: 0.3, fullDays: 5, maxEvents: 3 },
     why: { movePct: 1.0, soxPct: 1.0, nasdaqPct: 1.0, krwPct: 0.5, asiaPct: 0.7, rateBp: 7, vixPct: 10, oilPct: 3.0, maxCauses: 2 }
   };
   RULES.mood.vix = [[10, 100], [RULES.vix.calm, 70], [RULES.vix.normal, 50], [RULES.vix.alert, 20], [RULES.vix.alert + 10, 0]];
@@ -1286,6 +1305,90 @@
     out.push({ name: "미국장", state: ut, cls: us, sub: ul });
     return out;
   }
+
+  /* ---------- 주말 '이번 주 한 장'(2027-01-01 회의) ----------
+   * 보이는 때: KST 토·일 종일, 월요일은 한국 정규장 시작 전(RULES.weekly.mondayUntil, 그날 장 시간이 다르면 그 개장 시각)까지.
+   * 대상 주 = 가장 최근에 끝난(또는 끝나가는) 월~일 주. 토·일엔 '이번 주', 월요일 아침엔 '지난주'.
+   * 주간 등락률 = 그 주 마지막 거래일 종가 ÷ 그 전 주 마지막 거래일 종가 − 1 (이미 받는 일봉 closes/dates 만 사용) */
+  var WEEK_ITEMS = [["KS11", "코스피"], ["KQ11", "코스닥"], ["GSPC", "S&P500"], ["IXIC", "나스닥"], ["USDKRW", "원/달러"], ["GOLD", "금"]];
+  function weeklyWindow(ep) {
+    var k = new Date((ep == null ? Date.now() : ep) + 9 * 3600e3), d = k.toISOString().slice(0, 10), hm = k.toISOString().slice(11, 16);
+    var wd = k.getUTCDay(); // 0 일 · 1 월 · 6 토
+    if (wd === 6 || wd === 0) return { show: true, monday: false, weekStart: addDays(d, wd === 6 ? -5 : -6) };
+    if (wd === 1) {
+      var until = krxHours(d).special ? krxHours(d).open : RULES.weekly.mondayUntil;
+      if (krxClosed(d) || hm < until) return { show: true, monday: true, weekStart: addDays(d, -7) };
+    }
+    return { show: false };
+  }
+  function weekMove(m, start) {
+    var end = addDays(start, 6);
+    if (!m || m.error || !m.dates || !m.closes) return null;
+    var last = -1, prev = -1, n = 0;
+    for (var i = 0; i < m.dates.length; i++) {
+      var d = m.dates[i], c = m.closes[i];
+      if (c == null || !isFinite(c)) continue;
+      if (d < start) prev = i;
+      else if (d <= end) { last = i; n++; }
+    }
+    if (last < 0 || prev < 0) return null;
+    var pct = (m.closes[last] / m.closes[prev] - 1) * 100;
+    if (!isFinite(pct)) return null;
+    return { pct: pct, days: n, from: m.dates[prev], to: m.dates[last], c0: m.closes[prev], c1: m.closes[last] };
+  }
+  function weekDir(p) { var f = RULES.weekly.flatPct; return p == null ? null : rnd(Math.abs(p), 1) <= f ? "flat" : p > 0 ? "up" : "down"; }
+  function pairDir(a, b) { // 두 지수 묶어 한 방향
+    var x = [a, b].filter(function (v) { return v; }).map(function (v) { return weekDir(v.pct); });
+    if (!x.length) return null;
+    if (x.indexOf("up") >= 0 && x.indexOf("down") >= 0) return "mixed";
+    return x.indexOf("up") >= 0 ? "up" : x.indexOf("down") >= 0 ? "down" : "flat";
+  }
+  function weeklyData(ep) {
+    var w = weeklyWindow(ep);
+    if (!w.show) return null;
+    var mv = {};
+    WEEK_ITEMS.forEach(function (t) { mv[t[0]] = weekMove(BY_ID[t[0]], w.weekStart); });
+    var chips = WEEK_ITEMS.filter(function (t) { return mv[t[0]]; }).map(function (t) { return { id: t[0], name: t[1], mv: mv[t[0]] }; });
+    if (!chips.length) return null;
+    var wk = w.monday ? "지난주" : "이번 주";
+    var kr = pairDir(mv.KS11, mv.KQ11), us = pairDir(mv.GSPC, mv.IXIC);
+    var V = { up: "올랐", down: "내렸", flat: "거의 그대로였", mixed: "엇갈렸" };
+    var parts = [];
+    if (kr) parts.push("한국 증시는 " + V[kr]);
+    if (us) parts.push("미국 증시는 " + V[us]);
+    var head = parts.length ? wk + " " + parts.join("고 ") + "어요." : "";
+    var fx = mv.USDKRW ? weekDir(mv.USDKRW.pct) : null;
+    if (fx) head += (head ? " " : wk + " ") + (fx === "up" ? "원화는 약해졌어요(환율 ↑)." : fx === "down" ? "원화는 강해졌어요(환율 ↓)." : "환율은 거의 그대로였어요.");
+    var nextStart = addDays(w.weekStart, 7), nextEnd = addDays(nextStart, 6);
+    var evs = (CAL.events || []).filter(function (e) { return e.impact === "high" && e.date >= nextStart && e.date <= nextEnd && !isPast(e); });
+    evs = evs.filter(function (e) { return e.key; }).concat(evs.filter(function (e) { return !e.key; })).slice(0, RULES.weekly.maxEvents);
+    evs.sort(function (a, b) { return (a.date + (a.time || "99")) < (b.date + (b.time || "99")) ? -1 : 1; });
+    var tos = chips.map(function (c) { return c.mv.to; }).sort();
+    return { w: w, wk: wk, head: head, from: w.weekStart, to: tos[tos.length - 1], chips: chips, events: evs, nextLabel: w.monday ? "이번 주" : "다음 주", nextStart: nextStart };
+  }
+  function weeklyHTML(x) {
+    var R = RULES.weekly;
+    return '<div class="kicker">' + x.wk + " 한 장 · " + esc(shortDate(x.from)) + "~" + esc(shortDate(x.to)) + "</div>" +
+      (x.head ? '<div class="head">' + esc(x.head) + "</div>" : "") +
+      '<div class="wk-chips">' + x.chips.map(function (c) {
+        var short = c.mv.days < R.fullDays ? '<span class="d">거래일 ' + c.mv.days + "일</span>" : "";
+        return '<div class="wk-chip" title="' + esc(shortDate(c.mv.from) + " 종가 → " + shortDate(c.mv.to) + " 종가") + '"><span class="n">' + esc(c.name) + "</span>" +
+          '<span class="v">' + cpct(c.mv.pct, 1) + "</span>" + short + "</div>";
+      }).join("") + "</div>" +
+      '<ul class="wk-ev" aria-label="' + x.nextLabel + ' 큰 일정"><li><b>' + x.nextLabel + " 큰 일정</b></li>" +
+      (x.events.length ? x.events.map(function (e) {
+        return "<li>" + (e.key ? '<span class="keytag-s">꼭 볼 지표</span> ' : "") + '<span class="t">' + esc(shortDate(e.date)) + (e.time ? " " + esc(e.time) : "") + "</span> · " +
+          esc(e.country) + " " + esc(e.title) + "</li>";
+      }).join("") : "<li>" + x.nextLabel + "엔 큰 일정이 없어요</li>") + "</ul>" +
+      '<div class="foot">직전 주 마지막 거래일 종가 대비 ' + x.wk + " 마지막 거래일 종가 · 일정은 한국 시간 · 시험 운영 중이라 숫자가 틀릴 수 있어요 · 투자 권유가 아니에요</div>";
+  }
+  function renderWeekly() {
+    var box = document.getElementById("weekly");
+    if (!box) return;
+    var x = weeklyData();
+    box.hidden = !x;
+    box.innerHTML = x ? weeklyHTML(x) : "";
+  }
   function renderMarketNow() {
     var box = document.getElementById("mktNow");
     if (!box) return;
@@ -1685,6 +1788,8 @@
   setInterval(renderFresh, 60e3);
   renderMarketNow();
   setInterval(renderMarketNow, 30e3);
+  renderWeekly();
+  setInterval(renderWeekly, 60e3);
   var fails = MARKETS.filter(function (m) { return m.error; }).map(function (m) { return m.name; });
   var srcs = DATA.sources || [];
   document.getElementById("footer").innerHTML =
