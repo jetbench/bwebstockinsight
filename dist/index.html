@@ -171,6 +171,8 @@
   .gloss { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--chip); font-size: calc(13px * var(--fs)); line-height: 1.55; overflow-wrap: anywhere; }
   .gloss .gloss-why { display: block; margin-top: 6px; }
   .card > .gloss { grid-column: 1 / -1; }
+  .card > .jpy-pos { grid-column: 1 / -1; margin-top: 8px; overflow-wrap: anywhere; }
+  .jpy-pos-foot { display: block; margin-top: 3px; font-size: calc(11.5px * var(--fs)); }
   .mkt-wrap > .gloss { margin-top: 8px; }
   .range .ends.top { margin: 0 0 4px; font-weight: 600; }
   .card .desc { grid-area: desc; font-size: calc(12px * var(--fs)); color: var(--sub); margin-top: 1px; }
@@ -502,6 +504,10 @@
     donG: 3.75,                             // 한 돈 = 3.75g
     // 미국 주식 탭 '환전 체크' 한 줄: 원/달러 1년 위치(pos1y)가 highPos 이상이면 높은 편, lowPos 이하면 낮은 편, 사이는 보통(예측·단정 없이 일반 안내만)
     fxCheck: { highPos: 70, lowPos: 30 },
+    // 원/엔 카드 '엔화 위치' 한 줄(2027-01-02 회의): 원/엔(100엔) 1년 위치(pos1y)로 싼 편/보통/비싼 편 — 구간은 fxCheck 와 같은 highPos·lowPos,
+    // edgePos 이하(이상)면 '가장 싼(비싼) 쪽'. 200일 평균 대비(vsMa200)가 flatPct(%) 미만이면 '거의 같아요'. days 가 minDays 미만이면 숨김.
+    // 바닥·반등 예측, 사라/팔아라·환전 권유 없음
+    jpyCheck: { edgePos: 5, minDays: 200, flatPct: 0.5 },
     // 미국 주식 탭 '원화 기준 본전' 한 줄(2027-01-01 회의): 1년 전 환율(1년 일봉 중 365일 전에 가장 가까운 거래일, fetch 의 yearAgo) 대비
     // 환율 변화 = 지금 ÷ 1년 전 − 1, 본전 수익률 = 1년 전 ÷ 지금 − 1. 그 날이 minDays~maxDays일 전이 아니면(데이터 부족) 숨김.
     // 변화가 flatPct(%) 미만이면 '거의 같아요'. 환율만 계산(수수료·세금 제외), 환전 권유 없음
@@ -1539,7 +1545,8 @@
       '<div class="chg ' + dir(m.change) + '">' + changeText(m) + "</div>" +
       '<div class="spark">' + sparkline(m) + "</div>" +
       '<div class="meta"><span>' + esc(m.asOf || "") + (m.note ? " · " + esc(m.note) : "") + tmpTag(m) + "</span>" +
-      (mc ? '<span class="' + mc.d + '">' + mc.text + "</span>" : "<span></span>") + "</div>";
+      (mc ? '<span class="' + mc.d + '">' + mc.text + "</span>" : "<span></span>") + "</div>" +
+      (m.id === "JPYKRW" ? jpyPosHTML(m) : "");
   }
 
   var grid = document.getElementById("grid");
@@ -1874,6 +1881,23 @@
     else if (p <= R.lowPos) say = "1년 중 낮은 편이라 환전 부담은 덜한 때예요. 앞으로 어떻게 움직일지는 알 수 없어서 이때도 나눠서 바꾸는 사람이 많아요.";
     else say = "1년 중 보통 수준이에요. 급하지 않다면 필요한 만큼 나눠서 바꾸는 방법이 무난해요.";
     return where + ". " + say;
+  }
+  function jpyPosText(m) { // 원/엔 카드 '엔화 위치' 한 줄(숫자는 모두 stats 에서). 데이터 부족이면 ""
+    var st = m && !m.error && m.stats, F = RULES.fxCheck, R = RULES.jpyCheck;
+    if (!st || !(m.value > 0) || !isFinite(m.value)) return "";
+    var p = st.pos1y, lo = st.lo52, hi = st.hi52, v200 = st.vsMa200;
+    if (![p, lo, hi, v200, st.days].every(function (x) { return typeof x === "number" && isFinite(x); }) || st.days < R.minDays || !(hi > lo)) return "";
+    var where = p <= R.edgePos ? "1년 중 가장 싼 쪽이에요" : p <= F.lowPos ? "1년 중 싼 편이에요"
+      : p >= 100 - R.edgePos ? "1년 중 가장 비싼 쪽이에요" : p >= F.highPos ? "1년 중 비싼 편이에요" : "1년 중 보통 수준이에요";
+    var a = rnd(Math.abs(v200), 1);
+    var ma = Math.abs(v200) < R.flatPct ? "200일 평균과 거의 같아요." : "200일 평균보다 " + num(a, 1) + "% " + (v200 < 0 ? "낮아요." : "높아요.");
+    var foot = p <= F.lowPos ? "싸다고 곧 오른다는 뜻은 아니에요." : p >= F.highPos ? "비싸다고 곧 내린다는 뜻은 아니에요." : "";
+    return { text: "엔화는 " + where + "(100엔 " + num(m.value, 0) + "원, 1년 범위 " + num(lo, 0) + "~" + num(hi, 0) + "원). " + ma, foot: foot, pos: Math.round(p) };
+  }
+  function jpyPosHTML(m) {
+    var t = jpyPosText(m);
+    if (!t) return "";
+    return '<p class="tip jpy-pos" data-pos="' + t.pos + '"><b>엔화 위치</b> ' + esc(t.text) + (t.foot ? '<small class="muted jpy-pos-foot">' + esc(t.foot) + "</small>" : "") + "</p>";
   }
   function fxBreakevenHTML(fx) { // 1년 전 환전해 산 미국 주식이 원화로 본전이려면 달러로 몇 % 올라야 하나(환율만)
     var y = fx && fx.yearAgo, R = RULES.fxBreakeven;
