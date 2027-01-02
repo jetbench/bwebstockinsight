@@ -188,3 +188,13 @@
 | 2027-01-04(월) | 넥스트레이드 공지(2026-12-17) https://www.nextrade.co.kr/menu/notice/view.do?pageIndex=1&scNttNo=49&scBbsKndCode=notice&scNttCl=general | 2026-12-31 | 프리마켓 운영하지 않음, 메인마켓·대량·바스켓매매시장 10:00:30 시작, 종료시각은 현행과 같음 |
 
 - 2027년 수능일(2028학년도) 개장 지연: 2026-12-31 현재 한국거래소 발표 없음 → 발표 후 같은 형식으로 추가.
+
+## 국내 상장 미국 ETF 가격 주의 한 줄 (2027-01-02)
+
+2027-01-02 22시 회의 결정. 새 데이터 없이 이미 있는 NYSE 공식 휴장일(`nyse_holiday`)만 쓴다. 한국 거래일인데 한국 시간 전날 밤(미국 현지 전날)이 NYSE 휴장이면 1분 요약·미국 주식·한국 주식 탭 맨 위에 `RULES.etfGap.showFrom`(06:00)부터 그날 한국 정규장 마감(평소 15:30, `krxSpecialHours` 면 그 마감)까지 "ETF 가격 주의" 한 줄. 용어 설명 `GLOSSARY.etfGap`(괴리율). 특정 ETF·종목 이름, 사라/팔아라 문구 없음.
+
+| 내용 | 출처 |
+|---|---|
+| 한국 낮엔 미국 시장이 닫혀 있어 국내 상장 해외 ETF 괴리율이 커지기 쉽고, 미국 휴장 다음 날·장 시작 직후(LP 호가 전)에 왜곡이 잦다 | 뉴시스 https://www.newsis.com/view/NISX20260609_0003661923 · 미래에셋 TIGER ETF 인사이트 https://investments.miraeasset.com/tigeretf/ko/insight/hot-etf/view.do?detailsKey=273 |
+| 괴리율 = ETF 시장가격과 순자산가치(NAV)의 차이, 해외 ETF 는 2% 넘으면 공시(`RULES.etfGap.disclosurePct`) | 한국거래소 KIND 괴리율 공시 https://kind.krx.co.kr |
+| 미국 휴장일 | NYSE Holidays & Trading Hours https://www.nyse.com/markets/hours-calendars (기존 `nyse_holiday`) |

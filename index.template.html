@@ -224,6 +224,10 @@
   /* 1분 요약 맨 위 휴장 안내 한 줄(회색) */
   .hol-line { margin: -2px 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--chip); color: var(--sub); font-size: calc(14px * var(--fs)); font-weight: 600; }
   .hol-line b { color: var(--text); }
+  .hol-line.etf-line { background: var(--caution-bg); color: var(--text); font-weight: 500; }
+  .hol-line.etf-line > b { color: var(--caution); }
+  .hol-line.etf-line button.q { vertical-align: middle; margin: 0 2px; }
+  .hol-line .gloss { margin-top: 8px; font-weight: 400; }
   .hol-line + .hol-line { margin-top: -6px; }
   .hol-line, .ev .n, .ev .why { overflow-wrap: anywhere; }
   .cal-next { margin-top: 10px; font-size: calc(13px * var(--fs)); color: var(--sub); }
@@ -537,6 +541,10 @@
     // 주간 등락률 = 직전 주 마지막 거래일 종가 대비 그 주 마지막 거래일 종가. |등락률| <= flatPct(%) 이면 '거의 그대로'.
     // 한국(코스피·코스닥)·미국(S&P500·나스닥)은 두 지수가 한쪽은 오르고 한쪽은 내리면 '엇갈렸어요', 아니면 움직인 쪽 방향.
     // 거래일이 fullDays 보다 적은 칩은 '거래일 ○일'을 작게. 다음 주 일정은 중요도 높음(impact high)만 최대 maxEvents 개(꼭 볼 지표 먼저)
+    // '국내 상장 미국 ETF 가격 주의' 한 줄(2027-01-02 회의): 한국 거래일인데 한국 시간 전날 밤(미국 현지 전날)이 NYSE 공식 휴장(nyse_holiday)이면
+    // showFrom(KST, 평소 미국 정규장이 끝났을 시각)부터 그날 한국 정규장 마감(평소 15:30, krxSpecialHours 면 그 마감)까지 lenses 탭 맨 위에 보인다.
+    // disclosurePct: 해외 ETF 괴리율 공시 기준(%, KRX). 특정 ETF·종목 이름, 사라/팔아라 문구 없음
+    etfGap: { showFrom: "06:00", disclosurePct: 2, lenses: ["busy", "abroad", "domestic"] },
     weekly: { mondayUntil: "09:00", flatPct: 0.3, fullDays: 5, maxEvents: 3 },
     why: { movePct: 1.0, soxPct: 1.0, nasdaqPct: 1.0, krwPct: 0.5, asiaPct: 0.7, rateBp: 7, vixPct: 10, oilPct: 3.0, maxCauses: 2 }
   };
@@ -620,6 +628,8 @@
    * 용어 사전 — 화면의 "?" 버튼이 여기 설명을 펼쳐 보여준다.
    * ===================================================================== */
   var GLOSSARY = {
+    etfGap: ["괴리율", "ETF가 시장에서 사고팔리는 가격과 그 ETF가 실제로 담고 있는 자산의 가치(NAV, 순자산가치)의 차이예요. 해외 주식을 담은 ETF는 괴리율이 " + RULES.etfGap.disclosurePct + "%를 넘으면 한국거래소에 공시돼요.",
+      "미국 시장이 쉬었거나 닫혀 있는 시간엔 실제 가치를 바로 알기 어려워, 국내에 상장된 미국 주식 ETF 가격이 실제 가치보다 비싸거나 싸게 거래되는 경우가 많아요. 특히 장 시작 직후 몇 분은 호가가 적어 더 벌어지기 쉬워요."],
     // [제목, 한 줄 뜻, 내 주식에 왜 중요해요?] — 예측·권유 없이 '~경우가 많아요' 수준으로만 쓴다
     fx: ["원/달러 환율", "1달러를 사는 데 드는 원화예요. 숫자가 낮을수록 달러가 싸요.",
       "미국 주식은 달러로 사요. 같은 주식도 환율이 높을 때 사면 원화가 더 들고, 나중에 환율이 내려 있으면 주가가 그대로여도 원화로는 손해가 날 수 있어요."],
@@ -1084,9 +1094,11 @@
     var sigs = sigOrder(lens).map(function (k) { return SIG[k](); });
     var c = CONCLUDE[lens.id](sigs);
     var hol = lens.id === "busy" ? holidayNotes() : [], hrs = lens.id === "busy" ? hoursNotes() : [];
+    var etf = RULES.etfGap.lenses.indexOf(lens.id) >= 0 ? etfGapNote() : "";
     document.getElementById("verdict").innerHTML =
       (hrs.length ? '<div class="hol-line" role="note"><b>장 시간 안내</b> ' + hrs.map(esc).join(" · ") + "</div>" : "") +
       (hol.length ? '<div class="hol-line" role="note"><b>휴장 안내</b> ' + hol.map(esc).join(" · ") + "</div>" : "") +
+      (etf ? '<div class="hol-line etf-line q-host" role="note"><b>ETF 가격 주의</b> ' + etf + "</div>" : "") +
       '<div class="verdict"><div class="icon ' + c.iconLevel + '">' + ICONS[c.icon] + "</div>" +
       '<div><div class="kicker">' + esc(c.kicker) + (c.kickerQ ? qBtn(c.kickerQ) : "") + '</div><div class="head">' + esc(c.head) + "</div></div></div>" +
       '<div class="action"><b>' + esc(c.actionLabel || "그래서?") + "</b> " + esc(c.action) + "</div>" +
@@ -1228,6 +1240,16 @@
     if (usN) out.push(when + " 밤 미국장은 쉬어요" + nm(usN));
     else if (earlyN) out.push(when + " 밤 미국장은 일찍 끝나요");
     return out;
+  }
+  /* 국내 상장 미국 ETF 가격 주의: 오늘이 한국 거래일이고 어젯밤(미국 현지 전날)이 NYSE 휴장이면, showFrom~오늘 한국장 마감까지 */
+  function etfGapNote() {
+    var t = kstToday(), hm = kstNowHM(), R = RULES.etfGap;
+    if (krxClosed(t)) return "";
+    var y = holidayOn("nyse_holiday", addDays(t, -1));
+    if (!y || hm < R.showFrom || hm >= krxHours(t).close) return "";
+    return esc("어젯밤 미국 증시가 쉬었어요" + (y.holidayName ? "(" + y.holidayName + ")" : "") +
+      ". 오늘 국내에 상장된 미국 주식 ETF는 가격이 실제 가치와 벌어지기 쉬워요(괴리율") + qBtn("etfGap") +
+      esc("). 장 시작 직후 몇 분과 시장가 주문은 조심하세요.");
   }
   /* 장 시간 안내(1분 요약 맨 위 한 줄): 한국장 시간이 평소와 다른 날(KRX 공식 공시·넥스트레이드 공지).
      직전 거래일 저녁 18시(주말·휴일은 종일)부터 그날 장 마감까지 보여준다 */
